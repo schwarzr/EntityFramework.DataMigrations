@@ -5,6 +5,7 @@ using System.Data.SqlClient;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Extensions.DataMigration.Tests;
 using Extensions.EntityFramework.Database;
 using Extensions.EntityFramework.DataMigration;
 using Extensions.Test.Model;
@@ -12,17 +13,15 @@ using Xunit;
 
 namespace Extensions.EntityFramework.DataMigraton.Test
 {
-    public class ConcurrentMigrationsTest
+    public class ConcurrentMigrationsTest : LocalDbTest
     {
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
         public async Task DuplicateHistoryInsert_RollsBackLosingWrite(bool callerOwnsTransaction)
         {
-            var connectionString = $"Data Source=(localdb)\\mssqllocaldb; Integrated Security=true; Initial Catalog={Guid.NewGuid():N}";
-            using (var winner = new ConcurrentContext(connectionString))
-            using (var cleanup = new DropDatabase<ConcurrentContext>(winner))
-            using (var loser = new ConcurrentContext(connectionString))
+            using (var winner = new ConcurrentContext(LocalDbConnectionString))
+            using (var loser = new ConcurrentContext(LocalDbConnectionString))
             {
                 winner.Database.Create();
                 var first = new DataMigrator(winner, new DataMigrationOptions());
@@ -38,7 +37,7 @@ namespace Extensions.EntityFramework.DataMigraton.Test
                     transaction?.Rollback();
                 }
 
-                using (var fresh = new ConcurrentContext(connectionString))
+                using (var fresh = new ConcurrentContext(LocalDbConnectionString))
                 using (var history = new DataMigrationContext(fresh.Database.Connection))
                 {
                     Assert.Equal(winner.CurrencyId, await fresh.Currencies.Select(c => c.Id).SingleAsync());

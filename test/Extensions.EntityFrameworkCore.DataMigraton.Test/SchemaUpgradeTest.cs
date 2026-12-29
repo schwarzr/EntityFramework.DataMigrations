@@ -1,7 +1,7 @@
-using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Extensions.DataMigration.Tests;
 using Extensions.EntityFrameworkCore.DataMigration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Extensions.EntityFrameworkCore.DataMigraton.Test
 {
-    public class SchemaUpgradeTest
+    public class SchemaUpgradeTest : LocalDbTest
     {
         private const string InitialSchema = "20250101000000_CreateOrders";
 
@@ -18,12 +18,11 @@ namespace Extensions.EntityFrameworkCore.DataMigraton.Test
         public async Task AddingHistoryToPopulatedDatabase_BackfillsOnlyMissingCurrenciesOnce()
         {
             var options = new DbContextOptionsBuilder<ShopContext>()
-                .UseSqlServer($"Data Source=(localdb)\\mssqllocaldb; Integrated Security=true; Initial Catalog={Guid.NewGuid():N}")
+                .UseSqlServer(LocalDbConnectionString)
                 .UseDataMigrations()
                 .Options;
 
             using (var original = new ShopContext(options))
-            using (var cleanup = new DropDatabase<ShopContext>(original))
             {
                 await original.Database.MigrateAsync(InitialSchema);
                 original.Orders.AddRange(new Order { Id = "A" }, new Order { Id = "B", Currency = "EUR" });

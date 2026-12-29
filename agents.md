@@ -21,6 +21,7 @@ handle caller-owned transactions.
 - Before loading skills, run `apm lock` if `apm.lock.yaml` is missing, then `apm install --frozen`.
 - Use local .NET tools rather than global ones. Library target frameworks are defined in `Directory.Build.props` and NuGet versions in `Directory.Packages.props`. Library builds enforce StyleCop and treat warnings as errors.
 - Run the full suites on Windows with SQL Server LocalDB. The EF6 suite runs on .NET Framework 4.7.2 and .NET 11 to exercise the `net472` and `netstandard2.1` library assets, respectively. The EF Core suite also exercises the InMemory provider.
+- For LocalDB tests, inherit from `LocalDbTest` and use `LocalDbConnectionString` for all contexts in the test. Dispose contexts and service providers inside the test so xUnit can drop its database during teardown.
 
 ```powershell
 dotnet build .\Extensions.DataMigration.slnx

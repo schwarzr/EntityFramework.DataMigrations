@@ -7,17 +7,15 @@ using Xunit;
 #if EF6
 using Extensions.EntityFramework.Database;
 using Extensions.EntityFramework.DataMigration;
-using Extensions.EntityFramework.DataMigraton.Test;
 #else
 using Extensions.EntityFrameworkCore.Database;
 using Extensions.EntityFrameworkCore.DataMigration;
-using Extensions.EntityFrameworkCore.DataMigraton.Test;
 using Microsoft.EntityFrameworkCore;
 #endif
 
 namespace Extensions.DataMigration.Tests
 {
-    public class MigrationPlanTest
+    public class MigrationPlanTest : LocalDbTest
     {
         private const string First = "Z_Gap";
         private const string Second = "a_Original";
@@ -35,13 +33,11 @@ namespace Extensions.DataMigration.Tests
         [MemberData(nameof(Plans))]
         public async Task HistorySelectsAppliedAndPendingIdsInOrdinalOrder(string[] recorded, string[] applied, string[] pending)
         {
-            var connection = $"Data Source=(localdb)\\mssqllocaldb; Integrated Security=true; Initial Catalog={Guid.NewGuid():N}";
 #if EF6
-            using (var context = new TestContext(connection))
+            using (var context = new TestContext(LocalDbConnectionString))
 #else
-            using (var context = new TestContext(new DbContextOptionsBuilder<TestContext>().UseSqlServer(connection).UseDataMigrations().Options))
+            using (var context = new TestContext(new DbContextOptionsBuilder<TestContext>().UseSqlServer(LocalDbConnectionString).UseDataMigrations().Options))
 #endif
-            using (var cleanup = new DropDatabase<TestContext>(context))
             {
                 var rows = recorded.Select(id => new DataMigrationHistoryRow { MigrationId = id });
 #if EF6

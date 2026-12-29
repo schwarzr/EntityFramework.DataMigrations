@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Extensions.DataMigration.Tests;
 using Extensions.EntityFrameworkCore.Database;
 using Extensions.EntityFrameworkCore.DataMigration;
 using Extensions.EntityFrameworkCore.Migrations;
@@ -13,16 +14,11 @@ using Xunit;
 
 namespace Extensions.EntityFrameworkCore.DataMigraton.Test
 {
-    public class ApplyMigrationsTest
+    public class ApplyMigrationsTest : LocalDbTest
     {
         private readonly InMemoryDatabaseRoot _databaseRoot = new InMemoryDatabaseRoot();
 
-        public ApplyMigrationsTest()
-        {
-            DatabaseId = Guid.NewGuid();
-        }
-
-        public Guid DatabaseId { get; }
+        private readonly string _inMemoryDatabaseName = Guid.NewGuid().ToString("N");
 
         [Theory]
         [InlineData(new object[] { (object)DatabaseTarget.ImMemory })]
@@ -37,7 +33,7 @@ namespace Extensions.EntityFrameworkCore.DataMigraton.Test
                 var migrator = ctx.DataMigrator();
                 await migrator.MigrateAsync();
 
-                using (var spExternal = CreateServiceProvider(target, true, false))
+                using (var spExternal = CreateServiceProvider(target, true))
                 {
                     var ctxExternal = spExternal.GetRequiredService<TestContext>();
                     var migratorExternal = ctxExternal.DataMigrator();
@@ -236,14 +232,14 @@ namespace Extensions.EntityFrameworkCore.DataMigraton.Test
             }
         }
 
-        private ServiceProvider CreateServiceProvider(DatabaseTarget target, bool useExternalMigrations = false, bool addDatabaseDeleter = true)
+        private ServiceProvider CreateServiceProvider(DatabaseTarget target, bool useExternalMigrations = false)
         {
             var services = new ServiceCollection();
 
             if (target == DatabaseTarget.ImMemory)
             {
                 services.AddDbContext<TestContext>(builder =>
-                    builder.UseInMemoryDatabase(DatabaseId.ToString("N"), _databaseRoot)
+                    builder.UseInMemoryDatabase(_inMemoryDatabaseName, _databaseRoot)
                         .ConfigureWarnings(options => options.Ignore(InMemoryEventId.TransactionIgnoredWarning))
                         .UseDataMigrations(p => p.MigrationAssembly = useExternalMigrations ? "Extensions.EntityFrameworkCore.Migrations" : null)
                     );
@@ -251,26 +247,12 @@ namespace Extensions.EntityFrameworkCore.DataMigraton.Test
             else
             {
                 services.AddDbContext<TestContext>(builder =>
-                builder.UseSqlServer($"Data Source=(localdb)\\mssqllocaldb; Integrated Security=true; Initial Catalog={DatabaseId:N}")
-                    .UseDataMigrations(p => p.MigrationAssembly = useExternalMigrations ? "Extensions.EntityFrameworkCore.Migrations" : null)
+                    builder.UseSqlServer(LocalDbConnectionString)
+                        .UseDataMigrations(p => p.MigrationAssembly = useExternalMigrations ? "Extensions.EntityFrameworkCore.Migrations" : null)
                 );
             }
 
-            if (addDatabaseDeleter)
-            {
-                services.AddSingleton<DropDatabase<TestContext>>();
-            }
-
-            var result = services.BuildServiceProvider();
-
-            if (addDatabaseDeleter)
-            {
-                result.GetRequiredService<DropDatabase<TestContext>>();
-            }
-
-            return result;
+            return services.BuildServiceProvider();
         }
-
-        // To detect redundant calls
     }
 }

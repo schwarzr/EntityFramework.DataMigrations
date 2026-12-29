@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Extensions.DataMigration.Tests;
 using Extensions.EntityFrameworkCore.Database;
 using Extensions.EntityFrameworkCore.DataMigration;
 using Extensions.Test.Model;
@@ -11,7 +12,7 @@ using Xunit;
 
 namespace Extensions.EntityFrameworkCore.DataMigraton.Test
 {
-    public class ConcurrentMigrationsTest
+    public class ConcurrentMigrationsTest : LocalDbTest
     {
         [Theory]
         [InlineData(false)]
@@ -19,12 +20,11 @@ namespace Extensions.EntityFrameworkCore.DataMigraton.Test
         public async Task DuplicateHistoryInsert_RollsBackLosingWrite(bool callerOwnsTransaction)
         {
             var options = new DbContextOptionsBuilder<ConcurrentContext>()
-                .UseSqlServer($"Data Source=(localdb)\\mssqllocaldb; Integrated Security=true; Initial Catalog={Guid.NewGuid():N}")
+                .UseSqlServer(LocalDbConnectionString)
                 .UseDataMigrations()
                 .Options;
 
             using (var winner = new ConcurrentContext(options))
-            using (var cleanup = new DropDatabase<ConcurrentContext>(winner))
             using (var loser = new ConcurrentContext(options))
             {
                 await winner.Database.EnsureCreatedAsync();

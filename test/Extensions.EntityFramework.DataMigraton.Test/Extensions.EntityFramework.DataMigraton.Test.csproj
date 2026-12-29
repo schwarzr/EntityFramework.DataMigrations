@@ -10,6 +10,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<Compile Include="..\Shared\LocalDbTest.cs" Link="LocalDbTest.cs" />
 		<Compile Include="..\Shared\MigrationCancellationTest.cs" Link="MigrationCancellationTest.cs" />
 		<Compile Include="..\Shared\MigrationDiscoveryTest.cs" Link="MigrationDiscoveryTest.cs" />
 		<Compile Include="..\Shared\MigrationPlanTest.cs" Link="MigrationPlanTest.cs" />

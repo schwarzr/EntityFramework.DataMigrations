@@ -3,6 +3,7 @@ using System.Data.Entity;
 using System.Data.Entity.Infrastructure;
 using System.Linq;
 using System.Threading.Tasks;
+using Extensions.DataMigration.Tests;
 using Extensions.EntityFramework.Database;
 using Extensions.EntityFramework.Database.DataMigrations;
 using Extensions.EntityFramework.DataMigration;
@@ -13,12 +14,8 @@ using Xunit;
 
 namespace Extensions.EntityFramework.DataMigraton.Test
 {
-    public class ApplyMigrationsTest
+    public class ApplyMigrationsTest : LocalDbTest
     {
-        public ApplyMigrationsTest()
-        {
-        }
-
         [Fact]
         public async Task ApplyMigratonsFromDefaultAndExternalAssembly_ExpectsOk()
         {
@@ -216,20 +213,11 @@ namespace Extensions.EntityFramework.DataMigraton.Test
             }
         }
 
-        private static ServiceProvider CreateServiceProvider()
+        private ServiceProvider CreateServiceProvider()
         {
             var services = new ServiceCollection();
-
-            services.AddSingleton<TestContext>(sp => new TestContext($"Data Source=(localdb)\\mssqllocaldb; Integrated Security=true; Initial Catalog={Guid.NewGuid():N}"));
-            services.AddSingleton<DropDatabase<TestContext>>();
-
-            var result = services.BuildServiceProvider();
-
-            result.GetRequiredService<DropDatabase<TestContext>>();
-
-            return result;
+            services.AddSingleton<TestContext>(sp => new TestContext(LocalDbConnectionString));
+            return services.BuildServiceProvider();
         }
-
-        // To detect redundant calls
     }
 }

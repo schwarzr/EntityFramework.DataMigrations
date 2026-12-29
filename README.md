@@ -40,14 +40,6 @@ validation, change tracking and cancellation. Check the
 [EF6 rerun warning](#entity-framework-6) before deploying an older package.
 
 For EF Core, match the package's major version to your EF Core provider.
-For example, an EF Core 10 application can install the published 10.x package:
-
-```powershell
-dotnet add package Extensions.EntityFrameworkCore.DataMigration --version 10.0.0
-```
-
-For EF Core 11, use the 11.x package once published or follow the quickstart
-below to reference the library directly from this checkout.
 
 ## EF Core quickstart
 
@@ -57,19 +49,26 @@ can run it twice to see what happens when there is nothing left to apply.
 
 ### 1. Create a console application
 
-With the .NET 11 SDK and SQL Server LocalDB installed, run these commands
-from the repository root. They create `ShopDemo` **beside** the checkout.
+The quickstart requires the .NET 11 SDK, SQL Server LocalDB and a NuGet
+source that provides `Extensions.EntityFrameworkCore.DataMigration` version
+`11.0.0`. Run these commands where you want to create `ShopDemo`:
 
 ```powershell
-dotnet new console -f net11.0 -o ..\ShopDemo
-dotnet add ..\ShopDemo\ShopDemo.csproj reference .\src\Extensions.EntityFrameworkCore.DataMigration\Extensions.EntityFrameworkCore.DataMigration.csproj
-Set-Location ..\ShopDemo
+dotnet new console -f net11.0 -o ShopDemo
+Set-Location .\ShopDemo
+dotnet add package Extensions.EntityFrameworkCore.DataMigration --version 11.0.0
 dotnet add package Microsoft.EntityFrameworkCore.SqlServer --version 11.0.1
 sqllocaldb start MSSQLLocalDB
 ```
 
-In an application that already references the matching NuGet package, omit
-the project reference. The SQL Server provider is a separate dependency.
+These commands add the following NuGet references to `ShopDemo.csproj`:
+
+```xml
+<ItemGroup>
+  <PackageReference Include="Extensions.EntityFrameworkCore.DataMigration" Version="11.0.0" />
+  <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />
+</ItemGroup>
+```
 
 ### 2. Configure the context and define the migrations
 

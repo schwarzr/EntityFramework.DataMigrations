@@ -7,17 +7,15 @@ using Xunit;
 using System.Data.Entity;
 using Extensions.EntityFramework.Database;
 using Extensions.EntityFramework.DataMigration;
-using Extensions.EntityFramework.DataMigraton.Test;
 #else
 using Extensions.EntityFrameworkCore.Database;
 using Extensions.EntityFrameworkCore.DataMigration;
-using Extensions.EntityFrameworkCore.DataMigraton.Test;
 using Microsoft.EntityFrameworkCore;
 #endif
 
 namespace Extensions.DataMigration.Tests
 {
-    public class MigrationCancellationTest
+    public class MigrationCancellationTest : LocalDbTest
     {
         [Theory]
         [InlineData(0, false)]
@@ -27,10 +25,8 @@ namespace Extensions.DataMigration.Tests
         [InlineData(2, true)]
         public async Task CancellationStopsTheBatchAndRollsBackWrites(int cancelAfter, bool callerOwnsTransaction)
         {
-            var connection = $"Data Source=(localdb)\\mssqllocaldb; Integrated Security=true; Initial Catalog={Guid.NewGuid():N}";
             using (var source = new CancellationTokenSource())
-            using (var context = new CancellationContext(connection))
-            using (var cleanup = new DropDatabase<CancellationContext>(context))
+            using (var context = new CancellationContext(LocalDbConnectionString))
             {
 #if EF6
                 context.Database.Create();
@@ -60,7 +56,7 @@ namespace Extensions.DataMigration.Tests
                     transaction?.Rollback();
                 }
 
-                using (var fresh = new CancellationContext(connection))
+                using (var fresh = new CancellationContext(LocalDbConnectionString))
                 {
                     Assert.False(await fresh.Currencies.AnyAsync());
                     Assert.Empty(await new DataMigrator(fresh, new DataMigrationOptions()).GetAppliedMigrationsAsync());
