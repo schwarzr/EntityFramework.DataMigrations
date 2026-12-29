@@ -1,1 +1,429 @@
 # EntityFramework.DataMigrations
+
+Apply versioned **data changes** with an Entity Framework `DbContext`. Write each
+change as a C# class, give it a stable ID, and run the pending changes in order.
+The library records applied IDs in `__DataMigrationHistory`.
+
+**Using a coding agent?** The
+[`entityframework-data-migrations` skill](https://github.com/schwarzr/skills/blob/main/skills/entityframework-data-migrations/SKILL.md)
+guides agents through EF Core and EF6 setup, choosing stable migration IDs,
+and checking which changes will run before deployment.
+
+For example, adding a nullable `CurrencyId` column to `Orders` is a **schema
+migration**. Inserting a USD currency and assigning it to old orders that have
+no currency are **data migrations**. Your schema deployment creates the tables
+and columns; this library runs the code that changes their contents.
+
+Use it for reference data, backfills, or one-time corrections. To change data
+again after deployment, add a new migration rather than editing one that has
+already run.
+
+[EF Core quickstart](#ef-core-quickstart) |
+[Existing EF Core applications](#integrate-with-an-existing-ef-core-application) |
+[EF6](#entity-framework-6) |
+[Migration IDs and history](#discovery-ordering-and-history) |
+[Separate assemblies](#migrations-in-a-separate-assembly) |
+[Transactions](#transactions-and-deployment)
+
+## Choose a package
+
+| Data access library | NuGet package | Library targets on this branch |
+| --- | --- | --- |
+| EF Core 11 | [Extensions.EntityFrameworkCore.DataMigration](https://www.nuget.org/packages/Extensions.EntityFrameworkCore.DataMigration) | `net11.0` |
+| Entity Framework 6 | [Extensions.EntityFramework.DataMigration](https://www.nuget.org/packages/Extensions.EntityFramework.DataMigration) | `net462`, `netstandard2.1` |
+
+Use the package for your `DbContext` type. The two implementations have
+similar APIs but different namespaces and setup. For EF Core, match the
+package's major version to your EF Core provider. For example, an EF Core 10
+application can install the published 10.x package:
+
+```powershell
+dotnet add package Extensions.EntityFrameworkCore.DataMigration --version 10.0.0
+```
+
+For EF Core 11, use the 11.x package once published or follow the quickstart
+below to reference the library directly from this checkout.
+
+## EF Core quickstart
+
+This example uses a new SQL Server LocalDB database on Windows. It creates one
+order without a currency, applies two migrations, and prints the result. You
+can run it twice to see what happens when there is nothing left to apply.
+
+### 1. Create a console application
+
+With the .NET 11 SDK and SQL Server LocalDB installed, run these commands
+from the repository root. They create `ShopDemo` **beside** the checkout.
+
+```powershell
+dotnet new console -f net11.0 -o ..\ShopDemo
+dotnet add ..\ShopDemo\ShopDemo.csproj reference .\src\Extensions.EntityFrameworkCore.DataMigration\Extensions.EntityFrameworkCore.DataMigration.csproj
+Set-Location ..\ShopDemo
+dotnet add package Microsoft.EntityFrameworkCore.SqlServer --version 11.0.1
+sqllocaldb start MSSQLLocalDB
+```
+
+In an application that already references the matching NuGet package, omit
+the project reference. The SQL Server provider is a separate dependency.
+
+### 2. Configure the context and define the migrations
+
+Replace `Program.cs` with the following code. Use a fresh database name if
+`DataMigrationsShopDemo` already exists. The example assumes that all orders
+without a currency were originally priced in USD.
+
+```csharp
+using Extensions.EntityFrameworkCore.DataMigration;
+using Microsoft.EntityFrameworkCore;
+
+var options = new DbContextOptionsBuilder<ShopContext>()
+    .UseSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=DataMigrationsShopDemo;Integrated Security=true")
+    .UseDataMigrations()
+    .Options;
+
+await using var db = new ShopContext(options);
+
+// Only for this fresh demo database. Existing applications should deploy their schema.
+if (await db.Database.EnsureCreatedAsync())
+{
+    db.Orders.Add(new Order());
+    await db.SaveChangesAsync();
+}
+
+var migrator = db.DataMigrator();
+var pending = await migrator.GetPendingMigrationsAsync();
+Console.WriteLine($"Pending: {string.Join(", ", pending)}");
+
+var executed = await migrator.MigrateAsync();
+Console.WriteLine($"Executed: {executed.Count()}");
+
+var applied = await migrator.GetAppliedMigrationsAsync();
+Console.WriteLine($"Applied: {string.Join(", ", applied)}");
+
+var order = await db.Orders.AsNoTracking().SingleAsync();
+Console.WriteLine($"Order currency: {order.CurrencyId}");
+
+public sealed class ShopContext(DbContextOptions<ShopContext> options) : DbContext(options)
+{
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<Currency> Currencies => Set<Currency>();
+}
+
+public sealed class Order
+{
+    public int Id { get; set; }
+    public string? CurrencyId { get; set; }
+    public Currency? Currency { get; set; }
+}
+
+public sealed class Currency
+{
+    public required string Id { get; set; }
+    public required string Name { get; set; }
+}
+
+// Without an attribute, the class name is the migration ID.
+public sealed class D0001_AddUsd : IDataMigration<ShopContext>
+{
+    public async Task ApplyAsync(ShopContext db, CancellationToken cancellationToken)
+    {
+        if (!await db.Currencies.AnyAsync(c => c.Id == "USD", cancellationToken))
+        {
+            db.Currencies.Add(new Currency { Id = "USD", Name = "US dollar" });
+        }
+    }
+}
+
+// An explicit ID keeps the history entry independent of the class name.
+[MigrationId("D0002_BackfillOrderCurrency")]
+public sealed class BackfillOrderCurrency : IDataMigration<ShopContext>
+{
+    public async Task ApplyAsync(ShopContext db, CancellationToken cancellationToken)
+    {
+        await db.Orders
+            .Where(o => o.CurrencyId == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(o => o.CurrencyId, "USD"),
+                cancellationToken);
+    }
+}
+```
+
+The first migration adds a tracked entity. The migrator calls `SaveChangesAsync`
+after each `ApplyAsync`, so the currency is available to the second migration.
+The second uses a relational EF Core bulk update: it changes only orders with a
+missing currency, without loading every order into memory.
+
+### 3. Run it twice
+
+```powershell
+dotnet run
+dotnet run
+```
+
+On the first run:
+
+```text
+Pending: D0001_AddUsd, D0002_BackfillOrderCurrency
+Executed: 2
+Applied: D0001_AddUsd, D0002_BackfillOrderCurrency
+Order currency: USD
+```
+
+On the second run, `Pending` is empty and `Executed` is `0`. The applied IDs
+and the order's currency stay the same. The database remains in LocalDB so
+you can inspect it.
+
+## Integrate with an existing EF Core application
+
+### Register the context
+
+Call `UseDataMigrations()` **after** configuring the database provider. The
+extension methods live in `Microsoft.EntityFrameworkCore`; migration types
+and options live in `Extensions.EntityFrameworkCore.DataMigration`.
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+builder.Services.AddDbContext<ShopContext>(options =>
+    options.UseSqlServer(connectionString)
+           .UseDataMigrations());
+```
+
+Registration adds `DataMigrationHistoryRow` to the EF Core model. It does
+**not** create the table in an existing database or execute any data changes.
+Use the same options at design time, including in an
+`IDesignTimeDbContextFactory<ShopContext>` if you have one.
+
+### Deploy the schema before the data
+
+If you use EF Core schema migrations, scaffold a migration after enabling
+`UseDataMigrations()` and check that it creates `__DataMigrationHistory`.
+For example, in the project configured for the EF Core CLI:
+
+```powershell
+dotnet ef migrations add AddDataMigrationHistory --context ShopContext
+dotnet ef database update --context ShopContext
+```
+
+If your deployment process applies schema migrations instead, run the data
+migrator after that step. The following method shows both operations together
+for a deployment runner that owns schema updates. Omit the first call if the
+schema has already been deployed.
+
+```csharp
+static async Task UpgradeShopAsync(IServiceProvider services, CancellationToken token)
+{
+    await using var scope = services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<ShopContext>();
+
+    await db.Database.MigrateAsync(token);       // EF Core schema migrations
+    await db.DataMigrator().MigrateAsync(token); // This library's data migrations
+}
+```
+
+Do not mix the quickstart's `EnsureCreatedAsync()` with EF Core schema
+migrations on the same database. For a backfill that precedes a `NOT NULL`
+constraint, deploy the nullable column first, run the data migration, then
+enforce the constraint in a later schema deployment.
+
+## Entity Framework 6
+
+EF6 uses `System.Data.Entity.DbContext` and a separate `DataMigrationContext`
+for history. There is no `UseDataMigrations()` registration. Construct a
+`DataMigrator` with your application context and `DataMigrationOptions`.
+
+In an SDK-style .NET Framework 4.7.2 console project, install the EF6 packages:
+
+```powershell
+dotnet add package EntityFramework --version 6.5.1
+dotnet add package Extensions.EntityFramework.DataMigration --version 6.5.0
+```
+
+Replace `Program.cs` with the following code and run it with `dotnet run`.
+This example uses a different SQL Server LocalDB database from the EF Core demo.
+`CreateIfNotExists()` is for the demo only; use your normal schema deployment
+for an existing application.
+
+```csharp
+using System;
+using System.Data.Entity;
+using System.Threading;
+using System.Threading.Tasks;
+using Extensions.EntityFramework.DataMigration;
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        const string connectionString =
+            @"Server=(localdb)\MSSQLLocalDB;Database=DataMigrationsLegacyDemo;Integrated Security=true";
+
+        using (var db = new LegacyShopContext(connectionString))
+        {
+            db.Database.CreateIfNotExists();
+            var migrator = new DataMigrator(db, new DataMigrationOptions());
+            var executed = await migrator.MigrateAsync();
+            Console.WriteLine("Executed: " + string.Join(", ", executed));
+        }
+    }
+}
+
+public class LegacyShopContext : DbContext
+{
+    public LegacyShopContext(string connectionString) : base(connectionString) { }
+    public DbSet<Currency> Currencies { get; set; }
+}
+
+public class Currency
+{
+    public string Id { get; set; }
+    public string Name { get; set; }
+}
+
+[MigrationId("D0001_AddUsd")]
+public class AddUsd : IDataMigration<LegacyShopContext>
+{
+    public async Task ApplyAsync(LegacyShopContext db, CancellationToken cancellationToken)
+    {
+        if (!await db.Currencies.AnyAsync(c => c.Id == "USD", cancellationToken))
+        {
+            db.Currencies.Add(new Currency { Id = "USD", Name = "US dollar" });
+        }
+    }
+}
+```
+
+The history context uses the application's database connection and joins its
+current transaction. If you manage the schema yourself and the table does not
+yet exist, you can provision it before running EF6 with a restricted database
+account. For SQL Server with the default schema:
+
+```sql
+CREATE TABLE dbo.__DataMigrationHistory (
+    MigrationId nvarchar(150) NOT NULL PRIMARY KEY
+);
+```
+
+> [!WARNING]
+> In the [current EF6 implementation](src/Extensions.EntityFramework.DataMigration/DataMigrator.cs),
+> pending selection resumes after the **lowest** matching applied ID. With
+> `D0001` and `D0002` already recorded, `D0002` can be selected again and
+> fail when its history row is inserted. Before rerunning an EF6 deployment,
+> compare `GetPendingMigrationsAsync()` with `GetAppliedMigrationsAsync()`.
+> If any ID appears in both, stop rather than replaying it.
+
+## Discovery, ordering, and history
+
+By default, `DataMigrator` scans the assembly containing the **runtime type**
+of the context. It finds compatible `IDataMigration<TContext>` implementations.
+For example, `IDataMigration<BaseContext>` can run for a derived `ShopContext`.
+Use concrete classes with a public parameterless constructor: migrations are
+created with `Activator.CreateInstance`, not resolved from dependency injection.
+
+| API | Result |
+| --- | --- |
+| `GetAppliedMigrationsAsync(token)` | Recorded IDs that also exist among the migrations discovered by this migrator. |
+| `GetPendingMigrationsAsync(token)` | Ordered IDs the migrator would run, without applying them. |
+| `MigrateAsync(token)` | Executes the pending batch and returns the IDs it ran, not the entire history. |
+| `MigrationsAssembly` | The assembly selected for discovery. |
+
+Each async method accepts an optional `CancellationToken` and returns
+`Task<IEnumerable<string>>`. Pass the token through to queries and other
+asynchronous operations in `ApplyAsync`.
+
+`__DataMigrationHistory` has one primary key, `MigrationId`, with a maximum
+length of 150 characters. It does not store an assembly name, context name,
+timestamp, or checksum. To see the complete history, including IDs no longer
+present in the deployed code, query the table directly:
+
+```sql
+SELECT MigrationId
+FROM __DataMigrationHistory
+ORDER BY MigrationId;
+```
+
+Choose IDs that sort in the intended execution order. Use zero-padded prefixes
+such as `D0009` and `D0010`, and make IDs unique across all migrations sharing
+the table. Keep released IDs stable. If you rename a class that previously
+used its class name as the ID, preserve the old name with `[MigrationId("...")]`.
+
+EF Core resumes after the last matching applied ID in the ordered sequence;
+it does not search for every gap in history. If `D0003` has already run,
+adding `D0002` later can leave it unapplied. Append `D0004` instead.
+
+## Migrations in a separate assembly
+
+Set `MigrationAssembly` to a **loadable assembly name**, not a file path or
+namespace. For example, a `Shop.DataChanges` class library can reference the
+project containing `ShopContext`. Reference both projects from the application
+so the migration assembly is available at runtime.
+
+For EF Core, configure the assembly when registering the context:
+
+```csharp
+builder.Services.AddDbContext<ShopContext>(options =>
+    options.UseSqlServer(connectionString)
+           .UseDataMigrations(m => m.MigrationAssembly = "Shop.DataChanges"));
+```
+
+For EF6, pass it to the constructor:
+
+```csharp
+var migrator = new DataMigrator(db, new DataMigrationOptions
+{
+    MigrationAssembly = "Shop.DataChanges"
+});
+await migrator.MigrateAsync();
+```
+
+An explicit assembly **replaces** the default search location. To run both
+sets, create separate migrators and choose the order yourself. The following
+EF Core example uses the default `UseDataMigrations()` registration and runs
+both assemblies in one transaction.
+
+```csharp
+static async Task ApplyBothAsync(ShopContext db, CancellationToken token)
+{
+    await using var transaction = await db.Database.BeginTransactionAsync(token);
+
+    await db.DataMigrator().MigrateAsync(token);
+    var external = new DataMigrator(db, new DataMigrationOptions
+    {
+        MigrationAssembly = "Shop.DataChanges"
+    });
+    await external.MigrateAsync(token);
+
+    await transaction.CommitAsync(token);
+}
+```
+
+## Transactions and deployment
+
+- **Use a dedicated context.** Before each migration, the migrator detaches
+  tracked entities. Unsaved application changes can be lost. Query the data
+  you need inside each migration rather than relying on tracked state.
+- **One batch, one transaction.** When work is pending and the context has no
+  current transaction, the migrator starts one and commits after the full
+  batch succeeds. On failure, the exception propagates and disposing the
+  uncommitted transaction rolls back database changes and history rows on
+  transactional providers.
+- **An existing transaction belongs to the caller.** Commit it only after
+  all operations succeed. In the example above, an exception before
+  `CommitAsync` leaves the transaction uncommitted. External effects such as
+  sending email cannot be rolled back by the database.
+- **Run one migrator at a time per database.** Discovery and history checks
+  are not a distributed lock. Prefer a single deployment step to simultaneous
+  startup migrations on multiple application instances.
+- **Correct data with another migration.** The interface defines `ApplyAsync`
+  only. There is no automatic down migration for committed data changes.
+
+## Examples in this repository
+
+- [EF Core migrations](test/Extensions.EntityFrameworkCore.Database/DataMigrations) show a base-context migration, explicit IDs, and SQL Server identity inserts.
+- [EF Core integration tests](test/Extensions.EntityFrameworkCore.DataMigraton.Test/ApplyMigrationsTest.cs) cover SQL Server, InMemory, external assemblies, and transaction rollback.
+- [EF6 integration tests](test/Extensions.EntityFramework.DataMigraton.Test/ApplyMigrationsTest.cs) show history tracking and caller-owned transactions.
+
+## License
+
+[MIT](LICENSE)
