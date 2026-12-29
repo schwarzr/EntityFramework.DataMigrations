@@ -42,9 +42,8 @@ Keep each baseline on the package's current major version.
   after upload, not an author signature.
 - Both pipelines enable [SDK package validation](https://learn.microsoft.com/en-us/dotnet/fundamentals/apicompat/package-validation/overview)
   by default. It checks API compatibility against the baseline and across
-  compatible targets, not signatures. If the first release of a new major
-  has no published baseline, clear **Enable package validation** in **Run
-  pipeline** for that run only. This skips the entire validation suite.
+  compatible targets, not signatures. The local pack commands below do
+  not enable these checks by default.
 
 ```powershell
 dotnet pack .\src\Extensions.EntityFramework.DataMigration -c Release
@@ -61,6 +60,23 @@ and a secret `NuGetApiKey` variable.
 Use explicit `PowerShell@2` tasks rather than `script`, `powershell`,
 or `pwsh` shortcuts. For CI/CD or Azure changes, verify current guidance with
 the `microsoft-docs` and `microsoft-code-reference` skills when available.
+
+### First stable EF Core 11 release
+
+1. Check the [EF Core package versions on NuGet.org](https://api.nuget.org/v3-flatcontainer/extensions.entityframeworkcore.datamigration/index.json)
+   against `CoreValidationBaselineVersion`. If a stable 11.x release exists,
+   use it as the baseline and leave validation enabled. A feed error is not
+   evidence that the baseline is missing.
+2. Only if no stable 11.x release exists, clear **Enable package validation**
+   in **Run pipeline** for that EF Core run only. Record the exception and
+   approver. This skips all SDK package validation. Before Publish, review
+   the public API changes against the last stable release, inspect the
+   `net11.0` assembly and check the `.nuspec` dependencies. Do not use a
+   10.x validation baseline or disable EF6 validation.
+3. Once the first stable 11.x package is available, align
+   `CoreValidationBaselineVersion` with its published version if needed.
+   Run the EF Core Build stage with validation enabled and record the
+   successful pack against that baseline. No second Publish is needed.
 
 ### Azure DevOps release controls
 
