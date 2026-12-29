@@ -58,7 +58,7 @@ namespace Extensions.EntityFrameworkCore.DataMigraton.Test
             var externalAssembly = typeof(ExternalMigration).Assembly;
             DataMigrationOptions captured = null;
             var options = new DbContextOptionsBuilder<TestContext>()
-                .UseInMemoryDatabase("UnitTest")
+                .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
                 .UseDataMigrations(o =>
                 {
                     o.MigrationAssembly = externalAssembly.GetName().Name;
@@ -142,7 +142,7 @@ namespace Extensions.EntityFrameworkCore.DataMigraton.Test
         {
             var services = new ServiceCollection();
             services.AddDbContext<TestContext>(builder =>
-                builder.UseInMemoryDatabase("UnitTest")
+                builder.UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
                     .UseDataMigrations()
                 );
 

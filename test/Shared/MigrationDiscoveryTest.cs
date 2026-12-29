@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
-#if NETFRAMEWORK
+#if EF6
 using System.Data.Entity;
 using Extensions.EntityFramework.DataMigration;
 #else

@@ -5,7 +5,7 @@ separately from database schema migrations.
 
 ## Repository layout
 
-- `src/Extensions.EntityFramework.DataMigration` targets EF6 on `net462` and `netstandard2.1`. It uses a separate `DataMigrationContext` for migration history.
+- `src/Extensions.EntityFramework.DataMigration` targets EF6 on `net472` and `netstandard2.1`. It uses a separate `DataMigrationContext` for migration history.
 - `src/Extensions.EntityFrameworkCore.DataMigration` targets EF Core 11 on `net11.0`. It maps migration history into the application's `DbContext`.
 - `test` contains the xUnit suites, sample contexts, shared entities, and external migration assemblies.
 
@@ -20,7 +20,7 @@ handle caller-owned transactions.
 
 - Before loading skills, run `apm lock` if `apm.lock.yaml` is missing, then `apm install --frozen`.
 - Use local .NET tools rather than global ones. Library target frameworks are defined in `Directory.Build.props` and NuGet versions in `Directory.Packages.props`. Library builds enforce StyleCop and treat warnings as errors.
-- Run the full suites on Windows with SQL Server LocalDB and the .NET Framework 4.7.2 runtime for EF6 tests. The EF Core suite also exercises the InMemory provider.
+- Run the full suites on Windows with SQL Server LocalDB. The EF6 suite runs on .NET Framework 4.7.2 and .NET 11 to exercise the `net472` and `netstandard2.1` library assets, respectively. The EF Core suite also exercises the InMemory provider.
 
 ```powershell
 dotnet build .\Extensions.DataMigration.slnx
@@ -34,6 +34,9 @@ dotnet test .\test\Extensions.EntityFrameworkCore.DataMigraton.Test
 The EF6 and EF Core projects use `FullValidationBaselineVersion` and
 `CoreValidationBaselineVersion` from `Directory.Build.props`, respectively.
 Keep each baseline on the package's current major version.
+The EF6 `6.5.0` comparison excludes only the retired `net462` asset.
+`netstandard2.1` remains covered. Once the first `net472` release is
+published, use it as the EF6 baseline and remove the exclusion.
 
 - `SignAssembly=true` uses the `.snk` file to strong-name the assemblies
   inside the package. It does not authenticate the package publisher.

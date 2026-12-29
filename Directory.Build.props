@@ -13,7 +13,7 @@
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
     </PropertyGroup>
     <PropertyGroup>
-        <FullTargets>net462; netstandard2.1</FullTargets>
+        <FullTargets>net472;netstandard2.1</FullTargets>
         <CoreTargets>net11.0</CoreTargets>
         <Configurations>Debug;Release;EF110</Configurations>
     </PropertyGroup>

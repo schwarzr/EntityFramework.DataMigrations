@@ -1,7 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>net472</TargetFramework>
+		<!-- Run the .NET Standard asset on a compatible .NET test host. -->
+		<TargetFrameworks>$([MSBuild]::Unescape($(FullTargets.Replace('netstandard2.1', '$(CoreTargets)'))))</TargetFrameworks>
+		<DefineConstants>$(DefineConstants);EF6</DefineConstants>
 
 		<TreatWarningsAsErrors>false</TreatWarningsAsErrors>
 		<IsPackable>false</IsPackable>

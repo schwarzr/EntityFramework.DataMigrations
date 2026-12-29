@@ -3,7 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Extensions.Test.Model;
 using Xunit;
-#if NETFRAMEWORK
+#if EF6
 using System.Data.Entity;
 using Extensions.EntityFramework.Database;
 using Extensions.EntityFramework.DataMigration;
@@ -32,7 +32,7 @@ namespace Extensions.DataMigration.Tests
             using (var context = new CancellationContext(connection))
             using (var cleanup = new DropDatabase<CancellationContext>(context))
             {
-#if NETFRAMEWORK
+#if EF6
                 context.Database.Create();
 #else
                 await context.Database.EnsureCreatedAsync();
@@ -71,7 +71,7 @@ namespace Extensions.DataMigration.Tests
         public class CancellationContext : BaseContext
         {
             public CancellationContext(string connection)
-#if NETFRAMEWORK
+#if EF6
                 : base(connection)
 #else
                 : base(new DbContextOptionsBuilder<CancellationContext>().UseSqlServer(connection).UseDataMigrations().Options)

@@ -30,7 +30,7 @@ already run.
 | Data access library | NuGet package | Library targets on this branch |
 | --- | --- | --- |
 | EF Core 11 | [Extensions.EntityFrameworkCore.DataMigration](https://www.nuget.org/packages/Extensions.EntityFrameworkCore.DataMigration) | `net11.0` |
-| Entity Framework 6 | [Extensions.EntityFramework.DataMigration](https://www.nuget.org/packages/Extensions.EntityFramework.DataMigration) | `net462`, `netstandard2.1` |
+| Entity Framework 6 | [Extensions.EntityFramework.DataMigration](https://www.nuget.org/packages/Extensions.EntityFramework.DataMigration) | `net472`, `netstandard2.1` |
 
 Use the package for your `DbContext` type. The two implementations have
 similar APIs but different namespaces and setup. For EF Core, match the
@@ -237,6 +237,10 @@ enforce the constraint in a later schema deployment.
 EF6 uses `System.Data.Entity.DbContext` and a separate `DataMigrationContext`
 for history. There is no `UseDataMigrations()` registration. Construct a
 `DataMigrator` with your application context and `DataMigrationOptions`.
+
+This branch raises the minimum .NET Framework version from 4.6.2 to 4.7.2.
+Retarget older .NET Framework applications before upgrading. The
+`netstandard2.1` target is unchanged.
 
 In an SDK-style .NET Framework 4.7.2 console project, install the EF6 packages:
 

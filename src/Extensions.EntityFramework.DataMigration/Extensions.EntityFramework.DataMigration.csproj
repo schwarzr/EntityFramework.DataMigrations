@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageValidationBaselineFrameworkToIgnore Include="net462" Condition="'$(PackageValidationBaselineVersion)' == '6.5.0'" />
     <Compile Include="..\Shared\MigrationDiscovery.cs" Link="MigrationDiscovery.cs" />
     <PackageReference Include="EntityFramework" />
   </ItemGroup>

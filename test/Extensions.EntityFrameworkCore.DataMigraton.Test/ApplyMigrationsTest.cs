@@ -9,6 +9,7 @@ using Extensions.EntityFrameworkCore.Migrations;
 using Extensions.Test.Model;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -16,6 +17,8 @@ namespace Extensions.EntityFrameworkCore.DataMigraton.Test
 {
     public class ApplyMigrationsTest
     {
+        private readonly InMemoryDatabaseRoot _databaseRoot = new InMemoryDatabaseRoot();
+
         public ApplyMigrationsTest()
         {
             DatabaseId = Guid.NewGuid();
@@ -289,7 +292,7 @@ namespace Extensions.EntityFrameworkCore.DataMigraton.Test
             if (target == DatabaseTarget.ImMemory)
             {
                 services.AddDbContext<TestContext>(builder =>
-                    builder.UseInMemoryDatabase("UnitTest")
+                    builder.UseInMemoryDatabase(DatabaseId.ToString("N"), _databaseRoot)
                         .ConfigureWarnings(options => options.Ignore(InMemoryEventId.TransactionIgnoredWarning))
                         .UseDataMigrations(p => p.MigrationAssembly = useExternalMigrations ? "Extensions.EntityFrameworkCore.Migrations" : null)
                     );
