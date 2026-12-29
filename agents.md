@@ -43,7 +43,13 @@ dotnet pack .\src\Extensions.EntityFramework.DataMigration -c Release
 dotnet pack .\src\Extensions.EntityFrameworkCore.DataMigration -c Release
 ```
 
-`azure-pipelines-full.yml` tests and packages EF6; `azure-pipelines.yml` handles
-EF Core. Use explicit `PowerShell@2` tasks rather than `script`, `powershell`,
+`azure-pipelines-full.yml` releases EF6 independently of the EF Core pipeline
+in `azure-pipelines.yml`. Both use `deploy/nuget-stages.yml`. Build runs the
+tests and publishes `packages` and `symbols` artifacts. Manually start Publish
+to push that run's packages to NuGet.org through the `Production` environment.
+Each pipeline needs access to the `signkey-ef-datamigrations.snk` secure file
+and a secret `NuGetApiKey` variable.
+
+Use explicit `PowerShell@2` tasks rather than `script`, `powershell`,
 or `pwsh` shortcuts. For CI/CD or Azure changes, verify current guidance with
 the `microsoft-docs` and `microsoft-code-reference` skills when available.

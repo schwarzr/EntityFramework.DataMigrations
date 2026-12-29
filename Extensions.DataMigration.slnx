@@ -9,6 +9,7 @@
     <File Path="apm.yml" />
     <File Path="azure-pipelines-full.yml" />
     <File Path="azure-pipelines.yml" />
+    <File Path="deploy/nuget-stages.yml" />
     <File Path="CodeMaid.config" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />

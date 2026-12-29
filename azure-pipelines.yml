@@ -1,9 +1,3 @@
-# Starter pipeline
-
-# Start with a minimal pipeline that you can customize to build and deploy your code.
-# Add steps that build, run tests, deploy, and more:
-# https://aka.ms/yaml
-
 parameters:
 - name: enablePackageValidation
   displayName: Enable package validation
@@ -13,78 +7,11 @@ parameters:
 pool:
   vmImage: windows-2022
 
-variables:
-  major: 11
-  minor: 0
-  packageName: 'Extensions.EntityFrameworkCore.DataMigration'
-  projects: 'src/Extensions.EntityFrameworkCore.DataMigration'
-  testProjects: './test/Extensions.EntityFrameworkCore.DataMigraton.Test/Extensions.EntityFrameworkCore.DataMigraton.Test.csproj'
-  buildPlatform: 'Any CPU'
-  buildConfiguration: 'Release'
-
-steps:
-- task: PowerShell@2
-  inputs:
-    targetType: 'inline'
-    script: 'sqllocaldb start mssqllocaldb'
-
-- task: UseDotNet@2
-  displayName: Install .NET 11 SDK
-  inputs:
-    packageType: 'sdk'
-    version: '11.x'
-
-- task: DotNetCoreCLI@2
-  displayName: Run dotnet test
-  inputs:
-    command: 'test'
-    projects: '$(testProjects)'
-    feedsToUse: 'select'
-    versioningScheme: 'off'
-
-- task: DotNetCoreCLI@2
-  displayName: "Install package-version tool"
-  inputs:
-    command: 'custom'
-    custom: 'tool'
-    arguments: 'install Codeworx.PackageVersion --local --allow-roll-forward'
-
-- task: DotNetCoreCLI@2
-  displayName: "Get next PackageVersion"
-  inputs:
-    command: 'custom'
-    custom: 'package-version'
-    arguments: '$(packageName) -m $(major) -n $(minor) -o DevOps -p $(prerelease)'
-
-- task: DownloadSecureFile@1
-  inputs:
-    secureFile: 'signkey-ef-datamigrations.snk'
-
-- task: CopyFiles@2
-  inputs:
-    SourceFolder: '$(Agent.TempDirectory)'
-    Contents: 'signkey-ef-datamigrations.snk'
-    TargetFolder: './private'
-
-- task: DotNetCoreCLI@2
-  displayName: "run dotnet pack"
-  inputs:
-    command: 'pack'
-    packagesToPack: '$(projects)'
-    configuration: '$(buildConfiguration)'
-    versioningScheme: 'off'
-    buildProperties: 'Version=$(PackageVersion);FileVersion=$(PackageVersionFileVersion);AssemblyVersion=$(major).0.0.0;EnablePackageValidation=${{ parameters.enablePackageValidation }};SignAssembly=true;AssemblyOriginatorKeyFile=..\..\private\signkey-ef-datamigrations.snk'
-
-- task: Bash@3
-  displayName: "Update build version"
-  inputs:
-    targetType: 'inline'
-    script: |
-      # Write your commands here
-      echo '##vso[build.updatebuildnumber]$(PackageVersion)'
-
-- task: PublishBuildArtifacts@1
-  inputs:
-    PathtoPublish: '$(Build.ArtifactStagingDirectory)'
-    ArtifactName: 'drop'
-    publishLocation: 'Container'
+stages:
+- template: deploy/nuget-stages.yml
+  parameters:
+    packageName: Extensions.EntityFrameworkCore.DataMigration
+    testProject: test/Extensions.EntityFrameworkCore.DataMigraton.Test/Extensions.EntityFrameworkCore.DataMigraton.Test.csproj
+    major: 11
+    minor: 0
+    enablePackageValidation: ${{ parameters.enablePackageValidation }}

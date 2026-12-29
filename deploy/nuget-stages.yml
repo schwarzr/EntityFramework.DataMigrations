@@ -1,0 +1,120 @@
+parameters:
+- name: packageName
+  type: string
+- name: testProject
+  type: string
+- name: major
+  type: number
+- name: minor
+  type: number
+- name: enablePackageValidation
+  type: boolean
+
+stages:
+- stage: Build
+  displayName: Build ${{ parameters.packageName }}
+  variables:
+    buildConfiguration: Release
+  jobs:
+  - job: Build
+    steps:
+    - task: UseDotNet@2
+      displayName: Install .NET 11 SDK
+      inputs:
+        packageType: sdk
+        version: '11.x'
+
+    - task: PowerShell@2
+      displayName: Start SQL Server LocalDB
+      inputs:
+        targetType: inline
+        script: sqllocaldb start mssqllocaldb
+
+    - task: DotNetCoreCLI@2
+      displayName: Run tests
+      inputs:
+        command: test
+        projects: ${{ parameters.testProject }}
+        arguments: '--configuration $(buildConfiguration)'
+
+    - task: DotNetCoreCLI@2
+      displayName: Install package-version tool
+      inputs:
+        command: custom
+        custom: tool
+        arguments: 'install Codeworx.PackageVersion --local --allow-roll-forward'
+
+    - task: PowerShell@2
+      displayName: Get next package version
+      inputs:
+        targetType: inline
+        script: |
+          $prerelease = @()
+          if ($env:PRERELEASE) { $prerelease = @('-p', $env:PRERELEASE) }
+          dotnet package-version ${{ parameters.packageName }} -m ${{ parameters.major }} -n ${{ parameters.minor }} -o DevOps @prerelease
+
+    - task: PowerShell@2
+      displayName: Update build number
+      inputs:
+        targetType: inline
+        script: 'Write-Host "##vso[build.updatebuildnumber]$env:PACKAGEVERSION"'
+
+    - task: DownloadSecureFile@1
+      name: signingKey
+      displayName: Download signing key
+      inputs:
+        secureFile: signkey-ef-datamigrations.snk
+
+    - task: DotNetCoreCLI@2
+      displayName: Pack signed NuGet package
+      inputs:
+        command: pack
+        packagesToPack: 'src/${{ parameters.packageName }}/${{ parameters.packageName }}.csproj'
+        configuration: '$(buildConfiguration)'
+        versioningScheme: 'off'
+        packDirectory: '$(Build.ArtifactStagingDirectory)/packages'
+        buildProperties: 'Version=$(PackageVersion);PackageVersion=$(PackageVersion);FileVersion=$(PackageVersionFileVersion);AssemblyVersion=${{ parameters.major }}.0.0.0;EnablePackageValidation=${{ parameters.enablePackageValidation }};SignAssembly=true;AssemblyOriginatorKeyFile=$(signingKey.secureFilePath)'
+
+    - task: CopyFiles@2
+      displayName: Collect library symbols
+      inputs:
+        SourceFolder: '$(Build.SourcesDirectory)/src/${{ parameters.packageName }}/bin/$(buildConfiguration)'
+        Contents: '**/*.pdb'
+        TargetFolder: '$(Build.ArtifactStagingDirectory)/symbols'
+
+    - publish: '$(Build.ArtifactStagingDirectory)/symbols'
+      artifact: symbols
+
+    - publish: '$(Build.ArtifactStagingDirectory)/packages'
+      artifact: packages
+
+- stage: Publish
+  displayName: Publish to NuGet.org
+  dependsOn: Build
+  trigger: manual
+  jobs:
+  - deployment: Push
+    environment: Production
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - checkout: none
+          - download: current
+            artifact: packages
+
+          - task: UseDotNet@2
+            displayName: Install .NET 11 SDK
+            inputs:
+              packageType: sdk
+              version: '11.x'
+
+          - task: DotNetCoreCLI@2
+            displayName: Push ${{ parameters.packageName }} to NuGet.org
+            inputs:
+              command: custom
+              custom: nuget
+              workingDirectory: '$(Pipeline.Workspace)/packages'
+              arguments: 'push "${{ parameters.packageName }}.*.nupkg" --source https://api.nuget.org/v3/index.json'
+            env:
+              NUGET_API_KEY: $(NuGetApiKey)
