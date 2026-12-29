@@ -195,6 +195,11 @@ Registration adds `DataMigrationHistoryRow` to the EF Core model. It does
 Use the same options at design time, including in an
 `IDesignTimeDbContextFactory<ShopContext>` if you have one.
 
+`UseDataMigrations()` captures the migration assembly name when you configure
+the options. If you customize EF Core's `IModelCustomizer`, register it by
+implementation type so the library can wrap it and preserve your model
+configuration. Factory and instance registrations are not supported.
+
 ### Deploy the schema before the data
 
 If you use EF Core schema migrations, scaffold a migration after enabling

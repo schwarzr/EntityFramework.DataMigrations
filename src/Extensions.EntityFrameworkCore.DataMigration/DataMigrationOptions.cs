@@ -18,7 +18,7 @@ namespace Extensions.EntityFrameworkCore.DataMigration
 
         public bool Equals(DataMigrationOptions other)
         {
-            return object.Equals(other.MigrationAssembly, this.MigrationAssembly);
+            return other != null && string.Equals(MigrationAssembly, other.MigrationAssembly, StringComparison.Ordinal);
         }
 
         public override int GetHashCode()

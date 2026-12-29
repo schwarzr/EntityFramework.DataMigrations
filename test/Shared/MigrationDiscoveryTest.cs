@@ -17,6 +17,12 @@ namespace Extensions.DataMigration.Tests
         private const string FiftyCharacters = "12345678901234567890123456789012345678901234567890";
         private const string MaximumId = FiftyCharacters + FiftyCharacters + FiftyCharacters;
 
+        [Fact]
+        public void OptionsDoNotEqualNull()
+        {
+            Assert.False(new DataMigrationOptions().Equals(null));
+        }
+
         [Theory]
         [InlineData(typeof(NullId), "ID")]
         [InlineData(typeof(BlankId), "ID")]
