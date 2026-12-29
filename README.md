@@ -409,12 +409,17 @@ static async Task ApplyBothAsync(ShopContext db, CancellationToken token)
   uncommitted transaction rolls back database changes and history rows on
   transactional providers.
 - **An existing transaction belongs to the caller.** Commit it only after
-  all operations succeed. In the example above, an exception before
-  `CommitAsync` leaves the transaction uncommitted. External effects such as
-  sending email cannot be rolled back by the database.
-- **Run one migrator at a time per database.** Discovery and history checks
-  are not a distributed lock. Prefer a single deployment step to simultaneous
-  startup migrations on multiple application instances.
+  all operations succeed. If `MigrateAsync` throws, roll back the entire
+  transaction or dispose it without committing. Do not catch a duplicate-key
+  error and commit earlier writes.
+- **Concurrent attempts can run the same code.** Two runners can both see
+  the same pending ID. On SQL Server, if one commits first, the other's
+  insert into `__DataMigrationHistory` fails with a duplicate primary key.
+  The exception propagates. Rolling back the losing transaction undoes its
+  data changes, including earlier `SaveChangesAsync` calls on that transaction.
+  The history key does not prevent `ApplyAsync` from running twice or undo
+  external effects such as sending email. Prefer one deployment runner per
+  database when possible.
 - **Correct data with another migration.** The interface defines `ApplyAsync`
   only. There is no automatic down migration for committed data changes.
 
