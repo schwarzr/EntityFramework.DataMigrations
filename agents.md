@@ -33,10 +33,18 @@ dotnet test .\test\Extensions.EntityFrameworkCore.DataMigraton.Test
 
 The EF6 and EF Core projects use `FullValidationBaselineVersion` and
 `CoreValidationBaselineVersion` from `Directory.Build.props`, respectively.
-Keep each baseline on the package's current major version. Both pipelines
-validate signed packages by default. For the first release of a new major,
-clear **Enable package validation** in **Run pipeline** until the baseline
-is published.
+Keep each baseline on the package's current major version.
+
+- `SignAssembly=true` uses the `.snk` file to strong-name the assemblies
+  inside the package. It does not authenticate the package publisher.
+- Neither pipeline author-signs the `.nupkg`. NuGet.org adds a
+  [repository signature](https://learn.microsoft.com/en-us/nuget/reference/signed-packages-reference)
+  after upload, not an author signature.
+- Both pipelines enable [SDK package validation](https://learn.microsoft.com/en-us/dotnet/fundamentals/apicompat/package-validation/overview)
+  by default. It checks API compatibility against the baseline and across
+  compatible targets, not signatures. If the first release of a new major
+  has no published baseline, clear **Enable package validation** in **Run
+  pipeline** for that run only. This skips the entire validation suite.
 
 ```powershell
 dotnet pack .\src\Extensions.EntityFramework.DataMigration -c Release
@@ -76,3 +84,25 @@ does not authorize signing or replace an independent approval.
 
 See [Secure files](https://learn.microsoft.com/en-us/azure/devops/pipelines/library/secure-files)
 and [Approvals and checks](https://learn.microsoft.com/en-us/azure/devops/pipelines/process/approvals).
+
+### Release record and package verification
+
+Keep one record per release. These are manual checks, not pipeline gates.
+
+1. On NuGet.org, verify that the pipeline's [API key](https://learn.microsoft.com/en-us/nuget/nuget-org/scoped-api-keys)
+   can push only new versions of its package ID. Record the scope, expiry
+   and rotation owner. Rotate before expiry and update the secret `NuGetApiKey`
+   variable. Never record the key itself.
+2. Link the successful Build run and record its run ID, source commit and test
+   result. Record `EnablePackageValidation`, the baseline version from that
+   commit and the validation result. If skipped, record the reason and approver.
+3. Download that run's `packages` artifact. Inspect the `.nupkg` as a ZIP:
+   compare the `.nuspec` ID and version with the intended package and build
+   number, and `lib` folders with the targets listed above. Record the ID,
+   version, targets, filename and SHA-256 from `Get-FileHash -Algorithm SHA256`
+   on the `.nupkg`, not the artifact ZIP or `.snupkg`.
+4. Before approving Publish, download `packages` again from the recorded run.
+   Stop if the run, filename or digest differs, or if the push pattern matches
+   anything other than the one approved `.nupkg`. Publish from that same run
+   without rebuilding. Link the deployment result and NuGet.org package version
+   to the record. Repository signing changes the uploaded file's digest.
