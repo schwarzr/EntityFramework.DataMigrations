@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFrameworks>$(FullTargets)</TargetFrameworks>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
