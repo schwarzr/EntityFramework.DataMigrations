@@ -7,6 +7,7 @@
 
 	<ItemGroup>
 		<Compile Include="..\Shared\MigrationDiscovery.cs" Link="MigrationDiscovery.cs" />
+		<Compile Include="..\Shared\MigrationPlanner.cs" Link="MigrationPlanner.cs" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore" />
 	</ItemGroup>
 </Project>

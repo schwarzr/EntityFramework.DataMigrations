@@ -19,7 +19,7 @@ namespace Extensions.EntityFramework.DataMigration
         private readonly Func<DbContext, object, CancellationToken, Task> _invoker;
         private readonly IReadOnlyDictionary<string, Type> _localMigrations;
         private readonly DataMigrationOptions _options;
-        private readonly List<string> _orderedMigrationIds;
+        private readonly MigrationPlanner _planner;
 
         public DataMigrator(DbContext context, DataMigrationOptions options)
         {
@@ -31,7 +31,7 @@ namespace Extensions.EntityFramework.DataMigration
 
             MigrationsAssembly = string.IsNullOrEmpty(options.MigrationAssembly) ? contextType.Assembly : Assembly.Load(options.MigrationAssembly);
             _localMigrations = MigrationDiscovery.Discover(MigrationsAssembly, migrationsType, GetMigrationId);
-            _orderedMigrationIds = _localMigrations.Keys.OrderBy(id => id, StringComparer.Ordinal).ToList();
+            _planner = new MigrationPlanner(_localMigrations.Keys);
 
             _invoker = _invokerCache.GetOrAdd(contextType, CreateInoker);
         }
@@ -41,14 +41,13 @@ namespace Extensions.EntityFramework.DataMigration
         public async Task<IEnumerable<string>> GetAppliedMigrationsAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             var recorded = await GetRecordedMigrationIdsAsync(cancellationToken);
-            return _orderedMigrationIds.Where(id => recorded.Contains(id, StringComparer.Ordinal)).ToList();
+            return _planner.GetApplied(recorded);
         }
 
         public async Task<IEnumerable<string>> GetPendingMigrationsAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             var recorded = await GetRecordedMigrationIdsAsync(cancellationToken);
-            var lastAppliedIndex = _orderedMigrationIds.FindLastIndex(id => recorded.Contains(id, StringComparer.Ordinal));
-            return _orderedMigrationIds.Skip(lastAppliedIndex + 1);
+            return _planner.GetPending(recorded);
         }
 
         public async Task<IEnumerable<string>> MigrateAsync(CancellationToken cancellationToken = default(CancellationToken))

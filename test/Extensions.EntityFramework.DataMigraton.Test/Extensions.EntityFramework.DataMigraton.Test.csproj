@@ -12,6 +12,7 @@
 	<ItemGroup>
 		<Compile Include="..\Shared\MigrationCancellationTest.cs" Link="MigrationCancellationTest.cs" />
 		<Compile Include="..\Shared\MigrationDiscoveryTest.cs" Link="MigrationDiscoveryTest.cs" />
+		<Compile Include="..\Shared\MigrationPlanTest.cs" Link="MigrationPlanTest.cs" />
 		<PackageReference Remove="StyleCop.Analyzers" />
 	</ItemGroup>
 
