@@ -90,7 +90,6 @@ stages:
 
 - stage: Publish
   displayName: Publish to NuGet.org
-  dependsOn: Build
   trigger: manual
   jobs:
   - deployment: Push
