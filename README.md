@@ -5,7 +5,7 @@ change as a C# class, give it a stable ID, and run the pending changes in order.
 The library records applied IDs in `__DataMigrationHistory`.
 
 **Using a coding agent?** The
-[`entityframework-data-migrations` skill](https://github.com/schwarzr/skills/blob/main/skills/entityframework-data-migrations/SKILL.md)
+[`data-migrations` skill](https://github.com/schwarzr/skills/blob/main/skills/data-migrations/SKILL.md)
 guides agents through EF Core and EF6 setup, choosing stable migration IDs,
 and checking which changes will run before deployment.
 
@@ -33,9 +33,14 @@ already run.
 | Entity Framework 6 | [Extensions.EntityFramework.DataMigration](https://www.nuget.org/packages/Extensions.EntityFramework.DataMigration) | `net472`, `netstandard2.1` |
 
 Use the package for your `DbContext` type. The two implementations have
-similar APIs but different namespaces and setup. For EF Core, match the
-package's major version to your EF Core provider. For example, an EF Core 10
-application can install the published 10.x package:
+similar APIs but different namespaces and setup. This guide describes the
+code on this branch. Published versions can differ in migration ordering,
+validation, change tracking and cancellation. Check the
+[upgrade guidance](#discovery-ordering-and-history) and the
+[EF6 rerun warning](#entity-framework-6) before deploying an older package.
+
+For EF Core, match the package's major version to your EF Core provider.
+For example, an EF Core 10 application can install the published 10.x package:
 
 ```powershell
 dotnet add package Extensions.EntityFrameworkCore.DataMigration --version 10.0.0
@@ -491,7 +496,9 @@ static async Task ApplyBothAsync(ShopContext db, CancellationToken token)
 
 - [EF Core migrations](test/Extensions.EntityFrameworkCore.Database/DataMigrations) show a base-context migration, explicit IDs, and SQL Server identity inserts.
 - [EF Core integration tests](test/Extensions.EntityFrameworkCore.DataMigraton.Test/ApplyMigrationsTest.cs) cover SQL Server, InMemory, external assemblies, and transaction rollback.
+- [EF Core schema upgrade](test/Extensions.EntityFrameworkCore.DataMigraton.Test/SchemaUpgradeTest.cs) adds history to a populated database and backfills only missing currencies.
 - [EF6 integration tests](test/Extensions.EntityFramework.DataMigraton.Test/ApplyMigrationsTest.cs) show history tracking and caller-owned transactions.
+- [Shared planning tests](test/Shared/MigrationPlanTest.cs) show how both libraries handle gaps, unrelated history and case differences.
 
 ## License
 
