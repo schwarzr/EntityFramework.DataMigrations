@@ -53,6 +53,7 @@ namespace Extensions.EntityFrameworkCore.DataMigration
 
         public async Task<IEnumerable<string>> MigrateAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var pending = await GetPendingMigrationsAsync(cancellationToken);
 
             if (pending.Any())
@@ -71,14 +72,16 @@ namespace Extensions.EntityFrameworkCore.DataMigration
                 {
                     foreach (var item in pending)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         var migration = Activator.CreateInstance(_localMigrations[item]);
                         _context.ChangeTracker.Entries().ToList().ForEach(p => p.State = EntityState.Detached);
                         await _invoker(_context, migration, cancellationToken);
 
-                        await _context.Set<DataMigrationHistoryRow>().AddAsync(new DataMigrationHistoryRow { MigrationId = item });
-                        await _context.SaveChangesAsync();
+                        await _context.Set<DataMigrationHistoryRow>().AddAsync(new DataMigrationHistoryRow { MigrationId = item }, cancellationToken);
+                        await _context.SaveChangesAsync(cancellationToken);
                     }
 
+                    cancellationToken.ThrowIfCancellationRequested();
                     transaction.Commit();
                 }
             }

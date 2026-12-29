@@ -6,6 +6,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<Compile Include="..\Shared\MigrationCancellationTest.cs" Link="MigrationCancellationTest.cs" />
 		<Compile Include="..\Shared\MigrationDiscoveryTest.cs" Link="MigrationDiscoveryTest.cs" />
 		<PackageReference Remove="StyleCop.Analyzers" />
 	</ItemGroup>

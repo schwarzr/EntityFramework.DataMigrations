@@ -436,6 +436,13 @@ static async Task ApplyBothAsync(ShopContext db, CancellationToken token)
   transaction or dispose it without committing. Do not catch a duplicate-key
   error and commit earlier writes. After rollback, use a fresh context to
   verify persisted data and history before retrying.
+- **Cancellation is cooperative.** `MigrateAsync` checks the token before
+  planning, before each migration and immediately before commit. It passes
+  the token to callbacks and asynchronous database writes. If cancellation
+  stops the batch, the migrator rolls back its own transaction; roll back
+  a caller-owned transaction yourself. Once commit starts, the migrator
+  does not interrupt it. If the outcome is uncertain, check history and
+  business rows from a fresh context before retrying.
 - **Concurrent attempts can run the same code.** Two runners can both see
   the same pending ID. On SQL Server, if one commits first, the other's
   insert into `__DataMigrationHistory` fails with a duplicate primary key.
