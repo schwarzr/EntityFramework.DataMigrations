@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFrameworks>$(FullTargets)</TargetFrameworks>
-    <Configurations>Debug;Release;EF100</Configurations>
+    <PackageValidationBaselineVersion>$(FullValidationBaselineVersion)</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <ItemGroup>

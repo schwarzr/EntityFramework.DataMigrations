@@ -1,6 +1,6 @@
-name: Codeworx AspNetCore Introspection Authentication
+name: EntityFramework.DataMigrations
 version: 1.0.0
-description: Authentication handler for asp.net core with introspection endpoints
+description: Apply and track data migrations for Entity Framework 6 and Entity Framework Core.
 author: Raphael Schwarz
 # Which agent platforms to deploy to.
 # Resolution order: --target flag > this field > auto-detect from filesystem.
@@ -14,7 +14,7 @@ dependencies:
     - dotnet/skills/plugins/dotnet#main
     - dotnet/skills/plugins/dotnet-advanced#main
     - dotnet/skills/plugins/dotnet-test#main
-    - dotnet/skills/plugins/dotnet-aspnetcore#main
+    - dotnet/skills/plugins/dotnet-data#main
   mcp: []
 includes: auto
 scripts: {}

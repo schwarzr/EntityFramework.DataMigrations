@@ -4,6 +4,12 @@
 # Add steps that build, run tests, deploy, and more:
 # https://aka.ms/yaml
 
+parameters:
+- name: enablePackageValidation
+  displayName: Enable package validation
+  type: boolean
+  default: true
+
 pool:
   vmImage: windows-2022
 
@@ -22,6 +28,12 @@ steps:
     targetType: 'inline'
     script: 'sqllocaldb start mssqllocaldb'
 
+- task: UseDotNet@2
+  displayName: Install .NET 11 SDK
+  inputs:
+    packageType: 'sdk'
+    version: '11.x'
+
 - task: DotNetCoreCLI@2
   displayName: Run dotnet test
   inputs:
@@ -30,24 +42,12 @@ steps:
     feedsToUse: 'select'
     versioningScheme: 'off'
 
-- task: UseDotNet@2
-  displayName: install .net 10 sdk
-  inputs:
-    packageType: 'sdk'
-    version: '10.x'
-
-- task: UseDotNet@2
-  displayName: install .net 8 sdk
-  inputs:
-    packageType: 'sdk'
-    version: '8.x'
-
 - task: DotNetCoreCLI@2
   displayName: "Install package-version tool"
   inputs:
     command: 'custom'
     custom: 'tool'
-    arguments: 'install Codeworx.PackageVersion -g'
+    arguments: 'install Codeworx.PackageVersion --local --allow-roll-forward'
 
 - task: DotNetCoreCLI@2
   displayName: "Get next PackageVersion"
@@ -73,7 +73,7 @@ steps:
     packagesToPack: '$(projects)'
     configuration: '$(buildConfiguration)'
     versioningScheme: 'off'
-    buildProperties: 'Version=$(PackageVersion);FileVersion=$(PackageVersionFileVersion);AssemblyVersion=$(major).0.0.0;SignAssembly=true;AssemblyOriginatorKeyFile=..\..\private\signkey-ef-datamigrations.snk'
+    buildProperties: 'Version=$(PackageVersion);FileVersion=$(PackageVersionFileVersion);AssemblyVersion=$(major).0.0.0;EnablePackageValidation=${{ parameters.enablePackageValidation }};SignAssembly=true;AssemblyOriginatorKeyFile=..\..\private\signkey-ef-datamigrations.snk'
 
 - task: Bash@3
   displayName: "Update build version"

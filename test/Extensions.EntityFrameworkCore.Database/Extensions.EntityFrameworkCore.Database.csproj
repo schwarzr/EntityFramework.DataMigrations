@@ -2,7 +2,6 @@
 
 	<PropertyGroup>
 		<TargetFrameworks>$(CoreTargets)</TargetFrameworks>
-		<Configurations>Debug;Release;EF100</Configurations>
 	</PropertyGroup>
 
 	<ItemGroup>

@@ -3,7 +3,6 @@
 		<TargetFrameworks>$(CoreTargets)</TargetFrameworks>
 		<TreatWarningsAsErrors>false</TreatWarningsAsErrors>
 		<IsPackable>false</IsPackable>
-		<Configurations>Debug;Release;EF100</Configurations>
 	</PropertyGroup>
 
 	<ItemGroup>

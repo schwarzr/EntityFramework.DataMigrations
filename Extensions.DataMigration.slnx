@@ -1,0 +1,35 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="EF110" />
+    <BuildType Name="Release" />
+  </Configurations>
+  <Folder Name="/global/">
+    <File Path="agents.md" />
+    <File Path="apm.yml" />
+    <File Path="azure-pipelines-full.yml" />
+    <File Path="azure-pipelines.yml" />
+    <File Path="CodeMaid.config" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global/Stylecop.ruleset" />
+    <File Path="global/stylecop.json" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Extensions.EntityFramework.DataMigration/Extensions.EntityFramework.DataMigration.csproj" />
+    <Project Path="src/Extensions.EntityFrameworkCore.DataMigration/Extensions.EntityFrameworkCore.DataMigration.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Extensions.EntityFramework.DataMigraton.Test/Extensions.EntityFramework.DataMigraton.Test.csproj">
+      <Build Solution="EF110|*" Project="false" />
+    </Project>
+    <Project Path="test/Extensions.EntityFrameworkCore.DataMigraton.Test/Extensions.EntityFrameworkCore.DataMigraton.Test.csproj" />
+  </Folder>
+  <Folder Name="/test/Setup/">
+    <Project Path="test/Extensions.EntityFramework.Database/Extensions.EntityFramework.Database.csproj" />
+    <Project Path="test/Extensions.EntityFramework.Migration/Extensions.EntityFramework.Migration.csproj" />
+    <Project Path="test/Extensions.EntityFrameworkCore.Database/Extensions.EntityFrameworkCore.Database.csproj" />
+    <Project Path="test/Extensions.EntityFrameworkCore.Migrations/Extensions.EntityFrameworkCore.Migrations.csproj" />
+    <Project Path="test/Extensions.Test.Model/Extensions.Test.Model.csproj" />
+  </Folder>
+</Solution>

@@ -2,7 +2,6 @@
 
   <PropertyGroup>
     <TargetFramework>net462</TargetFramework>
-    <Configurations>Debug;Release;EF100</Configurations>
   </PropertyGroup>
 
   <ItemGroup>
