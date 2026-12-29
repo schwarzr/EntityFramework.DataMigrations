@@ -321,6 +321,13 @@ For example, `IDataMigration<BaseContext>` can run for a derived `ShopContext`.
 Use concrete classes with a public parameterless constructor: migrations are
 created with `Activator.CreateInstance`, not resolved from dependency injection.
 
+On this branch, constructing a `DataMigrator` checks all compatible types
+in the selected assembly before any migration runs. An abstract or open
+generic migration, a missing public parameterless constructor, a duplicate
+ID, or a null, blank or oversized ID raises `InvalidOperationException`.
+Omit `[MigrationId]` to use the class name. Discovery does not run constructors;
+exceptions from constructor bodies still occur at execution time.
+
 | API | Result |
 | --- | --- |
 | `GetAppliedMigrationsAsync(token)` | Recorded IDs that also exist among the migrations discovered by this migrator. |

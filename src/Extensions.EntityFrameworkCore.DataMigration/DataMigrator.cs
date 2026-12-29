@@ -1,12 +1,12 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Extensions.DataMigration;
 using Microsoft.EntityFrameworkCore;
 
 namespace Extensions.EntityFrameworkCore.DataMigration
@@ -17,7 +17,7 @@ namespace Extensions.EntityFrameworkCore.DataMigration
 
         private readonly DbContext _context;
         private readonly Func<DbContext, object, CancellationToken, Task> _invoker;
-        private readonly ImmutableDictionary<string, Type> _localMigrations;
+        private readonly IReadOnlyDictionary<string, Type> _localMigrations;
         private readonly DataMigrationOptions _options;
         private readonly List<string> _orderedMigrationIds;
 
@@ -30,8 +30,7 @@ namespace Extensions.EntityFrameworkCore.DataMigration
             var migrationsType = typeof(IDataMigration<>).MakeGenericType(contextType);
 
             MigrationsAssembly = string.IsNullOrEmpty(options.MigrationAssembly) ? contextType.Assembly : Assembly.Load(options.MigrationAssembly);
-            _localMigrations = MigrationsAssembly.GetTypes().Where(p => p.GetInterfaces().Any(x => migrationsType.IsAssignableFrom(x)))
-                                    .ToImmutableDictionary(GetMigrationId, p => p, StringComparer.Ordinal);
+            _localMigrations = MigrationDiscovery.Discover(MigrationsAssembly, migrationsType, GetMigrationId);
             _orderedMigrationIds = _localMigrations.Keys.OrderBy(id => id, StringComparer.Ordinal).ToList();
 
             _invoker = _invokerCache.GetOrAdd(contextType, CreateInoker);
@@ -103,7 +102,8 @@ namespace Extensions.EntityFrameworkCore.DataMigration
 
         private static string GetMigrationId(Type migration)
         {
-            return migration.GetCustomAttribute<MigrationIdAttribute>()?.MigrationId ?? migration.Name;
+            var attribute = migration.GetCustomAttribute<MigrationIdAttribute>();
+            return attribute == null ? migration.Name : attribute.MigrationId;
         }
 
         private Task<List<string>> GetRecordedMigrationIdsAsync(CancellationToken cancellationToken)

@@ -8,6 +8,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<Compile Include="..\Shared\MigrationDiscoveryTest.cs" Link="MigrationDiscoveryTest.cs" />
 		<PackageReference Remove="StyleCop.Analyzers" />
 	</ItemGroup>
 
