@@ -106,3 +106,20 @@ Keep one record per release. These are manual checks, not pipeline gates.
    anything other than the one approved `.nupkg`. Publish from that same run
    without rebuilding. Link the deployment result and NuGet.org package version
    to the record. Repository signing changes the uploaded file's digest.
+
+### Dependency review
+
+`Directory.Build.props` sets `NuGetAuditMode=all` so [NuGet restore](https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages)
+checks direct and transitive dependencies on every target. Central transitive
+pinning controls versions, not audit coverage.
+
+- The release owner reviews restore output, including test project warnings.
+  Link the results in the release record. If advisory data is unavailable
+  (`NU1900` or `NU1905`), treat the review as incomplete. Restore access and
+  rerun restore before approving publication.
+- Record any exception with the affected package and advisory, rationale,
+  responsible maintainer, approver and expiry date. Reassess before expiry;
+  do not disable auditing or relax the repository's warning policy.
+- The SDK and versioning tool can change between builds. Record the exact
+  SDK and `Codeworx.PackageVersion` versions from the Build run's SDK and
+  tool installation logs, not `11.x` or versions from a local checkout.
