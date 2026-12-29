@@ -58,6 +58,16 @@ namespace Extensions.EntityFrameworkCore.DataMigration
 
             if (pending.Any())
             {
+                if (!_context.ChangeTracker.AutoDetectChangesEnabled)
+                {
+                    _context.ChangeTracker.DetectChanges();
+                }
+
+                if (_context.ChangeTracker.HasChanges())
+                {
+                    throw new InvalidOperationException("The context has unsaved changes. Use a dedicated context to run data migrations.");
+                }
+
                 using (var transaction = await _context.Database.BeginTransactionIfNotYetRunnigAsync(cancellationToken))
                 {
                     foreach (var item in pending)

@@ -59,6 +59,16 @@ namespace Extensions.EntityFramework.DataMigration
 
             if (pending.Any())
             {
+                if (!_context.Configuration.AutoDetectChangesEnabled)
+                {
+                    _context.ChangeTracker.DetectChanges();
+                }
+
+                if (_context.ChangeTracker.HasChanges())
+                {
+                    throw new InvalidOperationException("The context has unsaved changes. Use a dedicated context to run data migrations.");
+                }
+
                 using (var transaction = _context.Database.BeginTransactionIfNotYetRunnig())
                 {
                     using (var historyContext = new DataMigrationContext(_context.Database.Connection))

@@ -1,5 +1,6 @@
 using System;
 using System.Data.Entity;
+using System.Data.Entity.Infrastructure;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -8,6 +9,7 @@ using Extensions.EntityFramework.Database;
 using Extensions.EntityFramework.Database.DataMigrations;
 using Extensions.EntityFramework.DataMigration;
 using Extensions.EntityFrameworkCore.Migrations;
+using Extensions.Test.Model;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -57,6 +59,67 @@ namespace Extensions.EntityFramework.DataMigraton.Test
             }
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task PendingMigrations_RejectUnsavedChangesWithoutDetaching(bool autoDetectChanges)
+        {
+            using (var sp = CreateServiceProvider())
+            {
+                var ctx = sp.GetRequiredService<TestContext>();
+                ctx.Database.CreateIfNotExists();
+                var migrator = new DataMigrator(ctx, new DataMigrationOptions());
+                var currency = new Currency { Id = Guid.NewGuid(), IsoCode = "CHF" };
+                ctx.Currencies.Add(currency);
+                await ctx.SaveChangesAsync();
+                ctx.Configuration.AutoDetectChangesEnabled = autoDetectChanges;
+                currency.Title = "Unsaved";
+
+                await Assert.ThrowsAsync<InvalidOperationException>(() => migrator.MigrateAsync());
+
+                Assert.Equal(EntityState.Modified, ctx.Entry(currency).State);
+                Assert.Empty(await migrator.GetAppliedMigrationsAsync());
+                Assert.Null(await ctx.Currencies.Select(c => c.Title).SingleAsync());
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task SecondMigrationFails_RollsBackDataAndHistory(bool callerOwnsTransaction)
+        {
+            using (var sp = CreateServiceProvider())
+            {
+                var ctx = sp.GetRequiredService<TestContext>();
+                ctx.Database.CreateIfNotExists();
+                var migrator = new DataMigrator(ctx, new DataMigrationOptions());
+                Assert.Empty(await migrator.GetAppliedMigrationsAsync());
+                var failure = new InvalidOperationException("Customer save failed.");
+                ((IObjectContextAdapter)ctx).ObjectContext.SavingChanges += (sender, args) =>
+                {
+                    if (ctx.Customers.Local.Any())
+                    {
+                        throw failure;
+                    }
+                };
+
+                using (var transaction = callerOwnsTransaction ? ctx.Database.BeginTransaction() : null)
+                {
+                    Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => migrator.MigrateAsync()));
+                    transaction?.Rollback();
+                }
+
+                using (var fresh = new TestContext(ctx.Database.Connection.ConnectionString))
+                using (var history = new DataMigrationContext(fresh.Database.Connection))
+                {
+                    Assert.False(await fresh.Currencies.AnyAsync());
+                    Assert.False(await fresh.Countries.AnyAsync());
+                    Assert.False(await fresh.Customers.AnyAsync());
+                    Assert.False(await history.HistoryRows.AnyAsync());
+                }
+            }
+        }
+
         [Fact]
         public async Task MigrateAsync_WithAnAppendedMigration_AppliesItOnlyOnce()
         {
@@ -81,7 +144,10 @@ namespace Extensions.EntityFramework.DataMigraton.Test
                 {
                     var rerun = new DataMigrator(fresh, new DataMigrationOptions());
                     Assert.Empty(await rerun.GetPendingMigrationsAsync());
+                    var customer = await fresh.Customers.SingleAsync();
+                    customer.FirstName = "Unsaved";
                     Assert.Empty(await rerun.MigrateAsync());
+                    Assert.Equal(EntityState.Modified, fresh.Entry(customer).State);
                     Assert.Equal(new[] { initialId, AddDummyCustomer.MigrationId }, await rerun.GetAppliedMigrationsAsync());
                     Assert.Equal(customerId, await fresh.Customers.Select(c => c.Id).SingleAsync());
                 }

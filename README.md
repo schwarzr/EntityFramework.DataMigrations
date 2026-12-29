@@ -412,9 +412,13 @@ static async Task ApplyBothAsync(ShopContext db, CancellationToken token)
 
 ## Transactions and deployment
 
-- **Use a dedicated context.** Before each migration, the migrator detaches
-  tracked entities. Unsaved application changes can be lost. Query the data
-  you need inside each migration rather than relying on tracked state.
+- **Use a dedicated context.** When migrations are pending, `MigrateAsync`
+  throws `InvalidOperationException` if the context has unsaved changes,
+  even when automatic change detection is disabled. It does not save or
+  detach those changes. If nothing is pending, it returns an empty result
+  without disturbing tracked work. On a clean context, the migrator detaches
+  tracked entities before each migration. Query the data you need inside
+  each migration rather than relying on tracked state.
 - **One batch, one transaction.** When work is pending and the context has no
   current transaction, the migrator starts one and commits after the full
   batch succeeds. On failure, the exception propagates and disposing the
@@ -423,7 +427,8 @@ static async Task ApplyBothAsync(ShopContext db, CancellationToken token)
 - **An existing transaction belongs to the caller.** Commit it only after
   all operations succeed. If `MigrateAsync` throws, roll back the entire
   transaction or dispose it without committing. Do not catch a duplicate-key
-  error and commit earlier writes.
+  error and commit earlier writes. After rollback, use a fresh context to
+  verify persisted data and history before retrying.
 - **Concurrent attempts can run the same code.** Two runners can both see
   the same pending ID. On SQL Server, if one commits first, the other's
   insert into `__DataMigrationHistory` fails with a duplicate primary key.
