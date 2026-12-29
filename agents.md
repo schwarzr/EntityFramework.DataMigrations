@@ -53,3 +53,26 @@ and a secret `NuGetApiKey` variable.
 Use explicit `PowerShell@2` tasks rather than `script`, `powershell`,
 or `pwsh` shortcuts. For CI/CD or Azure changes, verify current guidance with
 the `microsoft-docs` and `microsoft-code-reference` skills when available.
+
+### Azure DevOps release controls
+
+Resource owners must verify these controls in Azure DevOps, not just in YAML.
+`DownloadSecureFile@1` runs at the start of Build. Starting Publish manually
+does not authorize signing or replace an independent approval.
+
+1. Under **Pipelines > Library > Secure files**, select `signkey-ef-datamigrations.snk`.
+   Restrict **Security** roles to the designated maintainers. In **Pipeline
+   permissions**, authorize only the EF6 and EF Core release pipelines, not
+   open access. Review any classic pipelines separately.
+2. In the file's **Approvals and checks**, restrict **Branch control** to
+   approved, protected `refs/heads/...` branches. Reject unknown protection
+   status. Configure signing approval here if required. These checks gate
+   the entire Build stage, including tests. Use the local build and test
+   commands above for validation without signing access.
+3. Under **Pipelines > Environments > Production**, verify pipeline access,
+   branch control and publication approvers separately. For independent
+   review, disable self-approval. Record the source commit, run ID and check
+   results for both resources before release, never the key or secret values.
+
+See [Secure files](https://learn.microsoft.com/en-us/azure/devops/pipelines/library/secure-files)
+and [Approvals and checks](https://learn.microsoft.com/en-us/azure/devops/pipelines/process/approvals).
