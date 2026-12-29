@@ -424,6 +424,30 @@ static async Task ApplyBothAsync(ShopContext db, CancellationToken token)
 
 ## Transactions and deployment
 
+### Before a production run
+
+1. **Verify the deployment.** Migration constructors and `ApplyAsync` run
+   inside the host process with its permissions. Ship reviewed assemblies
+   with the release. Never take `MigrationAssembly` from request data or
+   other untrusted input. Before applying changes, check `MigrationsAssembly`
+   and compare the ordered `GetPendingMigrationsAsync()` result with the
+   release plan for the target database. Stop on an unexpected assembly,
+   ID or order. The preview does not reserve the batch: `MigrateAsync()`
+   reads history again.
+2. **Rehearse with the deployment identity.** Have the schema owner provision
+   the application tables and `__DataMigrationHistory` first. Grant the runner
+   `SELECT` and `INSERT` on history and only the operations the reviewed
+   migrations need on application data. Test with those grants in staging:
+   EF6's `CreateDatabaseIfNotExists` initializer and provider-specific
+   operations may require additional permissions. Keep deployment privileges
+   separate from the application's normal database account.
+3. **Record the outcome outside the history table.** Log the release ID,
+   a non-sensitive target identifier, planned IDs, IDs returned by
+   `MigrateAsync()`, duration and outcome. For a caller-owned transaction,
+   record success only after commit. Exclude connection strings and row data.
+
+### Transaction behavior
+
 - **Use a dedicated context.** When migrations are pending, `MigrateAsync`
   throws `InvalidOperationException` if the context has unsaved changes,
   even when automatic change detection is disabled. It does not save or
