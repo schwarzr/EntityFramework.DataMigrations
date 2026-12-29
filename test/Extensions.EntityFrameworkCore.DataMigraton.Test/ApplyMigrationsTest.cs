@@ -66,6 +66,39 @@ namespace Extensions.EntityFrameworkCore.DataMigraton.Test
             }
         }
 
+        [Fact]
+        public async Task MigrateAsync_WithAnAppendedMigration_AppliesItOnlyOnce()
+        {
+            using (var sp = CreateServiceProvider(DatabaseTarget.SqlServer))
+            {
+                var ctx = sp.GetRequiredService<TestContext>();
+                await ctx.Database.EnsureCreatedAsync();
+                var initialId = nameof(D0000001_InitialDataMigration);
+                var options = new DbContextOptionsBuilder<BaseContext>()
+                    .UseSqlServer(ctx.Database.GetConnectionString())
+                    .UseDataMigrations()
+                    .Options;
+
+                using (var initial = new BaseContext(options))
+                {
+                    Assert.Equal(new[] { initialId }, await initial.DataMigrator().MigrateAsync());
+                }
+
+                Assert.Equal(new[] { AddDummyCustomer.MigrationId }, await ctx.DataMigrator().MigrateAsync());
+                var customerId = await ctx.Customers.Select(c => c.Id).SingleAsync();
+
+                using (var scope = sp.CreateScope())
+                {
+                    var fresh = scope.ServiceProvider.GetRequiredService<TestContext>();
+                    var rerun = fresh.DataMigrator();
+                    Assert.Empty(await rerun.GetPendingMigrationsAsync());
+                    Assert.Empty(await rerun.MigrateAsync());
+                    Assert.Equal(new[] { initialId, AddDummyCustomer.MigrationId }, await rerun.GetAppliedMigrationsAsync());
+                    Assert.Equal(customerId, await fresh.Customers.Select(c => c.Id).SingleAsync());
+                }
+            }
+        }
+
         [Theory]
         [InlineData(new object[] { (object)DatabaseTarget.ImMemory })]
         [InlineData(new object[] { (object)DatabaseTarget.SqlServer })]

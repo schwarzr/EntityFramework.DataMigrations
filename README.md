@@ -306,12 +306,12 @@ CREATE TABLE dbo.__DataMigrationHistory (
 ```
 
 > [!WARNING]
-> In the [current EF6 implementation](src/Extensions.EntityFramework.DataMigration/DataMigrator.cs),
-> pending selection resumes after the **lowest** matching applied ID. With
-> `D0001` and `D0002` already recorded, `D0002` can be selected again and
-> fail when its history row is inserted. Before rerunning an EF6 deployment,
-> compare `GetPendingMigrationsAsync()` with `GetAppliedMigrationsAsync()`.
-> If any ID appears in both, stop rather than replaying it.
+> The published EF6 package `6.5.0` used above can report `D0002` as pending
+> even when both `D0001` and `D0002` are recorded. This is fixed in the
+> [EF6 source on this branch](src/Extensions.EntityFramework.DataMigration/DataMigrator.cs).
+> Before rerunning `6.5.0`, compare `GetPendingMigrationsAsync()` with
+> `GetAppliedMigrationsAsync()`. If any ID appears in both, stop rather
+> than replaying it.
 
 ## Discovery, ordering, and history
 
@@ -348,8 +348,8 @@ such as `D0009` and `D0010`, and make IDs unique across all migrations sharing
 the table. Keep released IDs stable. If you rename a class that previously
 used its class name as the ID, preserve the old name with `[MigrationId("...")]`.
 
-EF Core resumes after the last matching applied ID in the ordered sequence;
-it does not search for every gap in history. If `D0003` has already run,
+Both implementations on this branch resume after the last matching applied ID
+in the ordered sequence. They do not fill gaps. If `D0003` has already run,
 adding `D0002` later can leave it unapplied. Append `D0004` instead.
 
 ## Migrations in a separate assembly

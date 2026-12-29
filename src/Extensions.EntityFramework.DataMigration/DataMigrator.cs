@@ -52,8 +52,6 @@ namespace Extensions.EntityFramework.DataMigration
                                                        .Select(p => p.MigrationId)
                                                        .ToListAsync(cancellationToken);
 
-                var localMigrationKeys = _localMigrations.Keys.OrderBy(p => p).ToList();
-
                 appliedMigrations = appliedMigrations.Where(p => _localMigrations.ContainsKey(p)).ToList();
 
                 return appliedMigrations;
@@ -62,19 +60,11 @@ namespace Extensions.EntityFramework.DataMigration
 
         public async Task<IEnumerable<string>> GetPendingMigrationsAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
-            var appliedMigrations = await GetAppliedMigrationsAsync(cancellationToken);
-            appliedMigrations = appliedMigrations.OrderByDescending(p => p);
-
+            var appliedMigrations = new HashSet<string>(await GetAppliedMigrationsAsync(cancellationToken));
             var localMigrationKeys = _localMigrations.Keys.OrderBy(p => p).ToList();
+            var lastAppliedIndex = localMigrationKeys.FindLastIndex(appliedMigrations.Contains);
 
-            int startIndex = -1;
-
-            if (appliedMigrations.Any())
-            {
-                startIndex = localMigrationKeys.IndexOf(appliedMigrations.Last());
-            }
-
-            return localMigrationKeys.Skip(startIndex + 1);
+            return localMigrationKeys.Skip(lastAppliedIndex + 1);
         }
 
         public async Task<IEnumerable<string>> MigrateAsync(CancellationToken cancellationToken = default(CancellationToken))

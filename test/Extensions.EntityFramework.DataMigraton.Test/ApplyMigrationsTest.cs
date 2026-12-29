@@ -56,6 +56,37 @@ namespace Extensions.EntityFramework.DataMigraton.Test
         }
 
         [Fact]
+        public async Task MigrateAsync_WithAnAppendedMigration_AppliesItOnlyOnce()
+        {
+            using (var sp = CreateServiceProvider())
+            {
+                var ctx = sp.GetRequiredService<TestContext>();
+                ctx.Database.CreateIfNotExists();
+                var connectionString = ctx.Database.Connection.ConnectionString;
+                var initialId = nameof(D0000001_InitialDataMigration);
+
+                using (var initial = new BaseContext(connectionString))
+                {
+                    var first = new DataMigrator(initial, new DataMigrationOptions());
+                    Assert.Equal(new[] { initialId }, await first.MigrateAsync());
+                }
+
+                var upgrade = new DataMigrator(ctx, new DataMigrationOptions());
+                Assert.Equal(new[] { AddDummyCustomer.MigrationId }, await upgrade.MigrateAsync());
+                var customerId = await ctx.Customers.Select(c => c.Id).SingleAsync();
+
+                using (var fresh = new TestContext(connectionString))
+                {
+                    var rerun = new DataMigrator(fresh, new DataMigrationOptions());
+                    Assert.Empty(await rerun.GetPendingMigrationsAsync());
+                    Assert.Empty(await rerun.MigrateAsync());
+                    Assert.Equal(new[] { initialId, AddDummyCustomer.MigrationId }, await rerun.GetAppliedMigrationsAsync());
+                    Assert.Equal(customerId, await fresh.Customers.Select(c => c.Id).SingleAsync());
+                }
+            }
+        }
+
+        [Fact]
         public async Task ApplyMigratonsFromExternalAssembly_ExpectsOk()
         {
             using (var sp = CreateServiceProvider())
