@@ -1,6 +1,8 @@
 using System;
 using System.Data.Entity;
+using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Extensions.EntityFramework.Database;
 using Extensions.EntityFramework.Database.DataMigrations;
@@ -84,6 +86,55 @@ namespace Extensions.EntityFramework.DataMigraton.Test
                     Assert.Equal(customerId, await fresh.Customers.Select(c => c.Id).SingleAsync());
                 }
             }
+        }
+
+        [Theory]
+        [InlineData("en-US")]
+        [InlineData("sv-SE")]
+        public async Task MigrationIds_UseOrdinalOrderAndSkipEarlierGaps(string culture)
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            using (var sp = CreateServiceProvider())
+            {
+                var ctx = sp.GetRequiredService<TestContext>();
+                ctx.Database.CreateIfNotExists();
+                var migrator = new DataMigrator(ctx, new DataMigrationOptions
+                {
+                    MigrationAssembly = typeof(ApplyMigrationsTest).Assembly.GetName().Name
+                });
+
+                Assert.Equal(new[] { "Z_Gap", "a_Original", "\u00c4_Next" }, await migrator.GetPendingMigrationsAsync());
+                using (var history = new DataMigrationContext(ctx.Database.Connection))
+                {
+                    history.HistoryRows.Add(new DataMigrationHistoryRow { MigrationId = "a_Original" });
+                    history.HistoryRows.Add(new DataMigrationHistoryRow { MigrationId = "z_Gap" });
+                    history.HistoryRows.Add(new DataMigrationHistoryRow { MigrationId = nameof(ExternalMigration) });
+                    await history.SaveChangesAsync();
+                }
+
+                Assert.Equal(new[] { "a_Original" }, await migrator.GetAppliedMigrationsAsync());
+                Assert.Equal(new[] { "\u00c4_Next" }, await migrator.MigrateAsync());
+                Assert.Equal(new[] { "a_Original", "\u00c4_Next" }, await migrator.GetAppliedMigrationsAsync());
+                Assert.Empty(await migrator.GetPendingMigrationsAsync());
+            }
+        }
+
+        [MigrationId("Z_Gap")]
+        public class EarlierMigration : IDataMigration<TestContext>
+        {
+            public Task ApplyAsync(TestContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+        }
+
+        [MigrationId("a_Original")]
+        public class RenamedMigration : IDataMigration<TestContext>
+        {
+            public Task ApplyAsync(TestContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+        }
+
+        [MigrationId("\u00c4_Next")]
+        public class NextMigration : IDataMigration<TestContext>
+        {
+            public Task ApplyAsync(TestContext context, CancellationToken cancellationToken) => Task.CompletedTask;
         }
 
         [Fact]

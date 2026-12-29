@@ -19,6 +19,7 @@ namespace Extensions.EntityFramework.DataMigration
         private readonly Func<DbContext, object, CancellationToken, Task> _invoker;
         private readonly ReadOnlyDictionary<string, Type> _localMigrations;
         private readonly DataMigrationOptions _options;
+        private readonly List<string> _orderedMigrationIds;
 
         public DataMigrator(DbContext context, DataMigrationOptions options)
         {
@@ -31,7 +32,8 @@ namespace Extensions.EntityFramework.DataMigration
             MigrationsAssembly = string.IsNullOrEmpty(options.MigrationAssembly) ? contextType.Assembly : Assembly.Load(options.MigrationAssembly);
             _localMigrations = new ReadOnlyDictionary<string, Type>(
                                         MigrationsAssembly.GetTypes().Where(p => p.GetInterfaces().Any(x => migrationsType.IsAssignableFrom(x)))
-                                            .ToDictionary(GetMigrationId, p => p));
+                                            .ToDictionary(GetMigrationId, p => p, StringComparer.Ordinal));
+            _orderedMigrationIds = _localMigrations.Keys.OrderBy(id => id, StringComparer.Ordinal).ToList();
 
             _invoker = _invokerCache.GetOrAdd(contextType, CreateInoker);
         }
@@ -40,31 +42,15 @@ namespace Extensions.EntityFramework.DataMigration
 
         public async Task<IEnumerable<string>> GetAppliedMigrationsAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
-            using (var historyContext = new DataMigrationContext(_context.Database.Connection))
-            {
-                if (_context.Database.CurrentTransaction != null)
-                {
-                    historyContext.Database.UseTransaction(_context.Database.CurrentTransaction.UnderlyingTransaction);
-                }
-
-                var appliedMigrations = await historyContext.HistoryRows
-                                                       .OrderBy(p => p.MigrationId)
-                                                       .Select(p => p.MigrationId)
-                                                       .ToListAsync(cancellationToken);
-
-                appliedMigrations = appliedMigrations.Where(p => _localMigrations.ContainsKey(p)).ToList();
-
-                return appliedMigrations;
-            }
+            var recorded = await GetRecordedMigrationIdsAsync(cancellationToken);
+            return _orderedMigrationIds.Where(id => recorded.Contains(id, StringComparer.Ordinal)).ToList();
         }
 
         public async Task<IEnumerable<string>> GetPendingMigrationsAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
-            var appliedMigrations = new HashSet<string>(await GetAppliedMigrationsAsync(cancellationToken));
-            var localMigrationKeys = _localMigrations.Keys.OrderBy(p => p).ToList();
-            var lastAppliedIndex = localMigrationKeys.FindLastIndex(appliedMigrations.Contains);
-
-            return localMigrationKeys.Skip(lastAppliedIndex + 1);
+            var recorded = await GetRecordedMigrationIdsAsync(cancellationToken);
+            var lastAppliedIndex = _orderedMigrationIds.FindLastIndex(id => recorded.Contains(id, StringComparer.Ordinal));
+            return _orderedMigrationIds.Skip(lastAppliedIndex + 1);
         }
 
         public async Task<IEnumerable<string>> MigrateAsync(CancellationToken cancellationToken = default(CancellationToken))
@@ -115,6 +101,19 @@ namespace Extensions.EntityFramework.DataMigration
         private static string GetMigrationId(Type migration)
         {
             return migration.GetCustomAttribute<MigrationIdAttribute>()?.MigrationId ?? migration.Name;
+        }
+
+        private async Task<List<string>> GetRecordedMigrationIdsAsync(CancellationToken cancellationToken)
+        {
+            using (var historyContext = new DataMigrationContext(_context.Database.Connection))
+            {
+                if (_context.Database.CurrentTransaction != null)
+                {
+                    historyContext.Database.UseTransaction(_context.Database.CurrentTransaction.UnderlyingTransaction);
+                }
+
+                return await historyContext.HistoryRows.Select(row => row.MigrationId).ToListAsync(cancellationToken);
+            }
         }
     }
 }

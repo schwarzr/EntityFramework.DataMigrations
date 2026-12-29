@@ -19,6 +19,7 @@ namespace Extensions.EntityFrameworkCore.DataMigration
         private readonly Func<DbContext, object, CancellationToken, Task> _invoker;
         private readonly ImmutableDictionary<string, Type> _localMigrations;
         private readonly DataMigrationOptions _options;
+        private readonly List<string> _orderedMigrationIds;
 
         public DataMigrator(DbContext context, DataMigrationOptions options)
         {
@@ -30,7 +31,8 @@ namespace Extensions.EntityFrameworkCore.DataMigration
 
             MigrationsAssembly = string.IsNullOrEmpty(options.MigrationAssembly) ? contextType.Assembly : Assembly.Load(options.MigrationAssembly);
             _localMigrations = MigrationsAssembly.GetTypes().Where(p => p.GetInterfaces().Any(x => migrationsType.IsAssignableFrom(x)))
-                                    .ToImmutableDictionary(GetMigrationId, p => p);
+                                    .ToImmutableDictionary(GetMigrationId, p => p, StringComparer.Ordinal);
+            _orderedMigrationIds = _localMigrations.Keys.OrderBy(id => id, StringComparer.Ordinal).ToList();
 
             _invoker = _invokerCache.GetOrAdd(contextType, CreateInoker);
         }
@@ -39,33 +41,15 @@ namespace Extensions.EntityFrameworkCore.DataMigration
 
         public async Task<IEnumerable<string>> GetAppliedMigrationsAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
-            var appliedMigrations = await _context.Set<DataMigrationHistoryRow>()
-                                                    .OrderBy(p => p.MigrationId)
-                                                    .Select(p => p.MigrationId)
-                                                    .ToListAsync(cancellationToken);
-
-            var localMigrationKeys = _localMigrations.Keys.OrderBy(p => p).ToList();
-
-            appliedMigrations = appliedMigrations.Where(p => _localMigrations.ContainsKey(p)).ToList();
-
-            return appliedMigrations;
+            var recorded = await GetRecordedMigrationIdsAsync(cancellationToken);
+            return _orderedMigrationIds.Where(id => recorded.Contains(id, StringComparer.Ordinal)).ToList();
         }
 
         public async Task<IEnumerable<string>> GetPendingMigrationsAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
-            var appliedMigrations = await GetAppliedMigrationsAsync(cancellationToken);
-            appliedMigrations = appliedMigrations.OrderByDescending(p => 0);
-
-            var localMigrationKeys = _localMigrations.Keys.OrderBy(p => p).ToList();
-
-            int startIndex = -1;
-
-            if (appliedMigrations.Any())
-            {
-                startIndex = localMigrationKeys.IndexOf(appliedMigrations.Last());
-            }
-
-            return localMigrationKeys.Skip(startIndex + 1);
+            var recorded = await GetRecordedMigrationIdsAsync(cancellationToken);
+            var lastAppliedIndex = _orderedMigrationIds.FindLastIndex(id => recorded.Contains(id, StringComparer.Ordinal));
+            return _orderedMigrationIds.Skip(lastAppliedIndex + 1);
         }
 
         public async Task<IEnumerable<string>> MigrateAsync(CancellationToken cancellationToken = default(CancellationToken))
@@ -110,6 +94,11 @@ namespace Extensions.EntityFrameworkCore.DataMigration
         private static string GetMigrationId(Type migration)
         {
             return migration.GetCustomAttribute<MigrationIdAttribute>()?.MigrationId ?? migration.Name;
+        }
+
+        private Task<List<string>> GetRecordedMigrationIdsAsync(CancellationToken cancellationToken)
+        {
+            return _context.Set<DataMigrationHistoryRow>().Select(row => row.MigrationId).ToListAsync(cancellationToken);
         }
     }
 }

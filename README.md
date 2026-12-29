@@ -343,14 +343,26 @@ FROM __DataMigrationHistory
 ORDER BY MigrationId;
 ```
 
-Choose IDs that sort in the intended execution order. Use zero-padded prefixes
-such as `D0009` and `D0010`, and make IDs unique across all migrations sharing
-the table. Keep released IDs stable. If you rename a class that previously
-used its class name as the ID, preserve the old name with `[MigrationId("...")]`.
+Both libraries on this branch match and sort IDs using **case-sensitive
+ordinal comparison** (`StringComparer.Ordinal`). The order of applied and
+pending IDs does not depend on the process culture or the database's sort
+order. The SQL query above uses the database collation, so its display order
+can differ. The database still enforces primary-key uniqueness under its own
+collation. Do not use IDs that differ only by case or accents.
 
-Both implementations on this branch resume after the last matching applied ID
-in the ordered sequence. They do not fill gaps. If `D0003` has already run,
-adding `D0002` later can leave it unapplied. Append `D0004` instead.
+Use zero-padded prefixes such as `D0009` and `D0010`, and make IDs unique
+across all migrations sharing the table. Each migrator resumes after the last
+recorded ID in its local sequence. It does not fill gaps. If `D0003` has
+already run, adding `D0002` later can leave it unapplied. Append `D0004`
+instead. Preserve a renamed class's original ID with `[MigrationId("...")]`.
+
+**Before upgrading from culture-dependent ordering**, compare the old and
+new `GetPendingMigrationsAsync()` results against a copy of the deployed
+database for each migration assembly. Check the order as well as the IDs:
+for example, `Z_Start` now sorts before `a_Update`. If a needed migration
+would be skipped or run out of sequence, stop and plan a new corrective
+migration after the last applied ID. Do not renumber released IDs or edit
+history to force a replay.
 
 ## Migrations in a separate assembly
 
